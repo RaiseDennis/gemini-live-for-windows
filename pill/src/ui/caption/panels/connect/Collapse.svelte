@@ -37,8 +37,8 @@
      height to open to can still be read while the room is shut. -->
 {#if isShown}
   <ScrollViewer
+    class="scroll-viewer"
     height={room.current}
-    horizontalScrollBarVisibility="Disabled"
     verticalScrollBarVisibility="Hidden"
     verticalScrollMode="Disabled"
   >
@@ -47,3 +47,9 @@
     </stack-panel>
   </ScrollViewer>
 {/if}
+
+<style>
+  .scroll-viewer {
+    overflow-x: hidden;
+  }
+</style>

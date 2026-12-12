@@ -19,11 +19,11 @@
 <stack-panel class="numbered-step">
   <stack-panel class="step-head">
     <border class="live-step-number" automationAccessibilityView="Raw" verticalAlignment="Center">
-      <TextBlock class="live-step-number-text" horizontalAlignment="Center" verticalAlignment="Center">
+      <TextBlock class="live-step-number-text">
         {props.position}
       </TextBlock>
     </border>
-    <TextBlock class="live-step-text" textWrapping="Wrap" verticalAlignment="Center">{props.text}</TextBlock>
+    <TextBlock class="live-step-text">{props.text}</TextBlock>
   </stack-panel>
   {#if props.children}
     <stack-panel class="step-control">
@@ -48,5 +48,15 @@
   /* Under the words, not under the number: 24 px of number and 12 px between */
   .step-control {
     margin-inline-start: 36px;
+  }
+
+  .live-step-number-text {
+    align-self: center;
+    justify-self: center;
+  }
+
+  .live-step-text {
+    align-self: center;
+    text-wrap: wrap;
   }
 </style>

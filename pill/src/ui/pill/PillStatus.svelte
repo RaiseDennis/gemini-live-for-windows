@@ -45,7 +45,6 @@
           class="live-supporting-text"
           {@attach liveRegion({ priority: statusPriority })}
           automationId="pill-status"
-          textTrimming="CharacterEllipsis"
         >{view.status}</TextBlock>
       {/if}
     </border>
@@ -60,5 +59,9 @@
 
   .status {
     justify-self: center;
+  }
+
+  .live-supporting-text {
+    text-overflow: ellipsis;
   }
 </style>

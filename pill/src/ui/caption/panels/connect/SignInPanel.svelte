@@ -34,7 +34,7 @@
       width={PICTURE_SIZE}
       {...account.pictureUri && { profilePicture: account.pictureUri }}
     />
-    <TextBlock class="live-choice-name" verticalAlignment="Center">{account.name}</TextBlock>
+    <TextBlock class="live-choice-name">{account.name}</TextBlock>
   </stack-panel>
 {/snippet}
 
@@ -78,5 +78,9 @@
     display: flex;
     flex-direction: row;
     gap: 12px;
+  }
+
+  .live-choice-name {
+    align-self: center;
   }
 </style>

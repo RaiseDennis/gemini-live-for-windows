@@ -57,7 +57,7 @@
   }
 </script>
 
-<RichTextBlock style:margin-top="{trayTop}px" class="tray" isTextSelectionEnabled={false}>
+<RichTextBlock style:margin-top="{trayTop}px" class="tray">
   <Paragraph>
     {#each view.links as link, iLink (link.id)}
       <InlineUIContainer>
@@ -106,6 +106,7 @@
   .tray {
     margin-bottom: -8px;
     cursor: default;
+    user-select: none;
   }
 
   .slot {

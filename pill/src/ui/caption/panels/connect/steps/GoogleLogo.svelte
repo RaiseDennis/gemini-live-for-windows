@@ -8,4 +8,11 @@
 </script>
 
 <!-- Decoration: the button beside it carries the name -->
-<Image automationAccessibilityView="Raw" height={SIZE} {source} stretch="Uniform" verticalAlignment="Center" width={SIZE} />
+<Image class="image" automationAccessibilityView="Raw" height={SIZE} {source} width={SIZE} />
+
+<style>
+  .image {
+    align-self: center;
+    object-fit: contain;
+  }
+</style>

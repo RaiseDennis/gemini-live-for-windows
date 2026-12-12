@@ -17,7 +17,7 @@
 <!-- The one layout of the steps that open beneath a way to connect: what to do, its control, then its
      chips. Pressing the way's row again closes them. -->
 <StackPanel class="step">
-  <TextBlock class="live-supporting-text" textWrapping="Wrap">
+  <TextBlock class="live-supporting-text">
     {@render props.description()}
   </TextBlock>
   {@render props.children?.()}
@@ -41,5 +41,9 @@
     display: flex;
     flex-direction: row;
     gap: 8px;
+  }
+
+  .live-supporting-text {
+    text-wrap: wrap;
   }
 </style>

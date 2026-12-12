@@ -25,8 +25,6 @@
   automationHelpText={props.helpText}
   automationLandmarkType="Custom"
   automationName="{props.name}{props.isActive ? ', in use' : ''}. {props.detail}"
-  horizontalAlignment="Stretch"
-  horizontalContentAlignment="Stretch"
   isTabStop={true}
   onclick={props.onclick}
 >
@@ -36,11 +34,9 @@
         class="live-icon live-choice-icon"
         automationAccessibilityView="Raw"
         glyph={props.glyph}
-        horizontalAlignment="Center"
-        verticalAlignment="Center"
       />
     </border>
-    <StackPanel gridColumn={1} verticalAlignment="Center">
+    <StackPanel class="stack-panel" gridColumn={1}>
       <stack-panel class="choice-title">
         <TextBlock class="live-choice-name" automationAccessibilityView="Raw">{props.name}</TextBlock>
         {#if props.isActive}
@@ -49,7 +45,7 @@
           </border>
         {/if}
       </stack-panel>
-      <TextBlock class="live-supporting-text" automationAccessibilityView="Raw" textWrapping="Wrap">
+      <TextBlock class="live-supporting-text" automationAccessibilityView="Raw">
         {props.detail}
       </TextBlock>
     </StackPanel>
@@ -59,7 +55,6 @@
       automationAccessibilityView="Raw"
       data={props.isOpen ? GlyphPath.CHEVRON_EXPANDED : GlyphPath.CHEVRON_RIGHT}
       gridColumn={2}
-      verticalAlignment="Center"
     />
   </grid>
 </Button>
@@ -82,5 +77,26 @@
     display: flex;
     flex-direction: row;
     gap: 8px;
+  }
+
+  .live-choice {
+    justify-self: stretch;
+  }
+
+  .live-icon {
+    align-self: center;
+    justify-self: center;
+  }
+
+  .stack-panel {
+    align-self: center;
+  }
+
+  .live-supporting-text {
+    text-wrap: wrap;
+  }
+
+  .live-choice-chevron {
+    align-self: center;
   }
 </style>

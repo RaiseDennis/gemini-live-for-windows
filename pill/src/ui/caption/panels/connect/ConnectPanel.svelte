@@ -82,13 +82,13 @@
 </script>
 
 {#snippet backIcon()}
-  <PathIcon class="live-chip-path-icon" automationAccessibilityView="Raw" data={GlyphPath.ARROW_BACK} verticalAlignment="Center" />
+  <PathIcon class="live-chip-path-icon" automationAccessibilityView="Raw" data={GlyphPath.ARROW_BACK} />
 {/snippet}
 
 <StackPanel class="connect">
   <!-- A card opened by the person can be left; one a missing session opened has nothing to go back to -->
   <grid class="head">
-    <TextBlock class="live-label title" automationHeadingLevel="Level2" verticalAlignment="Center">Gemini Live</TextBlock>
+    <TextBlock class="live-label title" automationHeadingLevel="Level2">Gemini Live</TextBlock>
     {#if view.canLeaveConnection}
       <StackPanel gridColumn={1}>
         <ChipButton
@@ -144,5 +144,13 @@
   .title {
     margin-bottom: 4px;
     font-weight: 500;
+  }
+
+  .live-chip-path-icon {
+    align-self: center;
+  }
+
+  .live-label {
+    align-self: center;
   }
 </style>

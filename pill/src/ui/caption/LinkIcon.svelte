@@ -34,7 +34,6 @@
       failure.isFailed = true;
     }}
     source={link.faviconUri}
-    stretch="Uniform"
     width={ICON_SIZE}
   />
 {/if}
@@ -43,5 +42,9 @@
   .link-icon-glyph,
   .link-icon-image {
     align-self: center;
+  }
+
+  .link-icon-image {
+    object-fit: contain;
   }
 </style>

@@ -57,11 +57,9 @@
         class="live-drag-tile-icon"
         automationAccessibilityView="Raw"
         data={GlyphPath.FOLDER}
-        horizontalAlignment="Center"
-        verticalAlignment="Center"
       />
     </border>
-    <TextBlock class="live-supporting-text live-drag-tile-label" automationAccessibilityView="Raw" verticalAlignment="Center">
+    <TextBlock class="live-supporting-text live-drag-tile-label" automationAccessibilityView="Raw">
       Gemini Live extension
     </TextBlock>
   </stack-panel>
@@ -149,5 +147,14 @@
   /* Only the folder icon is dragged, like a file icon in Explorer */
   .folder-handle {
     cursor: copy;
+  }
+
+  .live-drag-tile-icon {
+    align-self: center;
+    justify-self: center;
+  }
+
+  .live-supporting-text {
+    align-self: center;
   }
 </style>

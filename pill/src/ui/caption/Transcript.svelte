@@ -113,16 +113,14 @@
           })}
           automationId="line-{line.id}"
           horizontalTextAlignment="DetectFromContent"
-          isTextSelectionEnabled
           onpointerpressed={makeFocusable}
           onselectionchanged={makeFocusable}
           textReadingOrder="DetectFromContent"
-          textWrapping="Wrap"
         >
           {#snippet contextFlyout()}
             <TextMenu selected={() => blocks.get(line.id)?.selectedText ?? ""} text={line.text} />
           {/snippet}
-          <Run fontWeight="bold">{speaker({ isUser: line.isUser, text: line.text })}</Run><Run>{line.text}</Run>
+          <Run class="run">{speaker({ isUser: line.isUser, text: line.text })}</Run><Run>{line.text}</Run>
         </TextBlock>
       </border>
     {/each}
@@ -142,5 +140,14 @@
   /* Only when text has scrolled away above: at the top there is nothing to hint at */
   .transcript-faded {
     mask-image: linear-gradient(to bottom, transparent 0%, #000000 14%);
+  }
+
+  .live-body {
+    text-wrap: wrap;
+    user-select: auto;
+  }
+
+  .run {
+    font-weight: 700;
   }
 </style>

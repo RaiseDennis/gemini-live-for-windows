@@ -35,10 +35,10 @@
   <stack-panel class="tile">
     <border class="frame live-display-frame">
       {#if picture}
-        <Image source={picture} stretch="Uniform" />
+        <Image class="image" source={picture} />
       {/if}
     </border>
-    <TextBlock class="tile-name" textWrapping="Wrap">{describeDisplay(display)}</TextBlock>
+    <TextBlock class="tile-name">{describeDisplay(display)}</TextBlock>
   </stack-panel>
 {/snippet}
 
@@ -88,9 +88,14 @@
   .tile-name {
     max-width: 112px;
     font-size: 12px;
+    text-wrap: wrap;
   }
 
   .option {
     padding: 6px;
+  }
+
+  .image {
+    object-fit: contain;
   }
 </style>

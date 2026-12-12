@@ -24,7 +24,6 @@
   class="live-chip"
   automationHelpText={props.helpText}
   automationName={props.label}
-  horizontalAlignment="Left"
   isEnabled={props.isEnabled ?? true}
   onclick={props.onclick}
 >
@@ -32,9 +31,9 @@
     {#if props.icon}
       {@render props.icon()}
     {:else}
-      <FontIcon class="live-icon chip-icon" automationAccessibilityView="Raw" glyph={props.glyph} verticalAlignment="Center" />
+      <FontIcon class="live-icon chip-icon" automationAccessibilityView="Raw" glyph={props.glyph} />
     {/if}
-    <TextBlock automationLiveSetting="Polite" verticalAlignment="Center">{props.label}</TextBlock>
+    <TextBlock class="text-block" automationLiveSetting="Polite">{props.label}</TextBlock>
   </stack-panel>
 </Button>
 
@@ -49,5 +48,17 @@
 
   .chip-icon {
     font-size: 18px;
+  }
+
+  .live-chip {
+    justify-self: start;
+  }
+
+  .live-icon {
+    align-self: center;
+  }
+
+  .text-block {
+    align-self: center;
   }
 </style>

@@ -8,7 +8,7 @@
 </script>
 
 <!-- Shown under every way that uses a Google account, which Gemini's terms may not allow for this -->
-<TextBlock class="live-supporting-text" textWrapping="Wrap">
+<TextBlock class="live-supporting-text">
   This may go against Gemini's Terms of Service.
   <Hyperlink
     onclick={() => sendAction({
@@ -16,3 +16,9 @@
       uri: TERMS_PAGE
     })}>Read the terms</Hyperlink>
 </TextBlock>
+
+<style>
+  .live-supporting-text {
+    text-wrap: wrap;
+  }
+</style>

@@ -132,7 +132,7 @@
       onkeydown={(_sender, args) => onKeyDown(args)}
       bind:password={key}
     />
-    <StackPanel gridColumn={1} verticalAlignment="Center">
+    <StackPanel class="stack-panel" gridColumn={1}>
       <ChipButton
         glyph={Glyph.CHECK}
         helpText="Checks the Gemini API key with Gemini Live, and starts it with the key once it is accepted"
@@ -145,7 +145,7 @@
   <!-- Under the box, as the key is typed: what Gemini Live said about what the box holds now. Read out when
        it appears, so a key that is not taken is heard, not only seen. -->
   {#if isAnswerCurrent && view.keyError}
-    <TextBlock class="live-error-text" automationLiveSetting="Assertive" textWrapping="Wrap">{view.keyError}</TextBlock>
+    <TextBlock class="live-error-text" automationLiveSetting="Assertive">{view.keyError}</TextBlock>
   {:else if isAnswerCurrent && view.isCheckingKey}
     <TextBlock class="live-supporting-text" automationLiveSetting="Polite">Checking the key…</TextBlock>
   {:else if isAnswerCurrent && view.isKeyAccepted}
@@ -162,5 +162,13 @@
 
   .key-box {
     grid-column: 1;
+  }
+
+  .stack-panel {
+    align-self: center;
+  }
+
+  .live-error-text {
+    text-wrap: wrap;
   }
 </style>
