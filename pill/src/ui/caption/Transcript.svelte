@@ -6,7 +6,7 @@
   import { z } from "@gemini-live/protocol/zod";
   import { SvelteMap } from "svelte/reactivity";
   import { control } from "winui-svelte";
-  import { LivePriority, liveRegion } from "winui-svelte/accessibility";
+  import { liveRegion } from "winui-svelte/accessibility";
   import { Run, ScrollViewer, StackPanel, TextBlock } from "winui-svelte/components";
 
   interface ScrollerControl {
@@ -106,7 +106,7 @@
       <border in:lineLift>
         <TextBlock
           class="live-body line"
-          {@attach liveRegion({ priority: line.isUser ? LivePriority.OFF : LivePriority.POLITE })}
+          {@attach liveRegion({ priority: line.isUser ? "off" : "polite" })}
           {@attach control<SelectableText>(element => {
             blocks.set(line.id, element);
             return () => blocks.delete(line.id);

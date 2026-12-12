@@ -19,7 +19,7 @@
   import { Window } from "winui-svelte/components";
   import type { WindowHandle } from "winui-svelte/components";
   import { enableElementAnimation } from "winui-svelte/element-animation";
-  import { exitApplication, systemSettings, WindowTheme } from "winui-svelte/window";
+  import { exitApplication, systemSettings } from "winui-svelte/window";
 
   enableElementAnimation();
   holdVoiceLevel();
@@ -116,7 +116,7 @@
   onscalechanged={rescale}
   passthroughRegions={regions.passthroughRegions}
   sizeToContent="width"
-  theme={settings.isDarkTheme ? WindowTheme.dark : WindowTheme.light}
+  theme={settings.isDarkTheme ? "dark" : "light"}
   title="Gemini Live"
   bind:handle={() => windowRef.handle, handle => {
     windowRef.handle = handle;
