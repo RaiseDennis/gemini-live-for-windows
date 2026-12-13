@@ -5,7 +5,7 @@ import { BitmapPixelFormat } from "winui-svelte/bindings/windows/graphics/imagin
 import { BitmapTransform } from "winui-svelte/bindings/windows/graphics/imaging/BitmapTransform";
 import { ColorManagementMode } from "winui-svelte/bindings/windows/graphics/imaging/ColorManagementMode";
 import { ExifOrientationMode } from "winui-svelte/bindings/windows/graphics/imaging/ExifOrientationMode";
-import { CryptographicBuffer } from "winui-svelte/bindings/windows/security/cryptography/CryptographicBuffer";
+import { IBuffer } from "winui-svelte/bindings/windows/storage/streams/IBuffer";
 import { InMemoryRandomAccessStream } from "winui-svelte/bindings/windows/storage/streams/InMemoryRandomAccessStream";
 
 import type { PixelRect, PixelSize } from "@/media/screen/capture-geometry.ts";
@@ -17,7 +17,7 @@ const STREAM_START = 0n;
 // A JPEG, PNG or BMP held open for decoding parts of it. Always `close()` it.
 export async function openImage(encoded: Uint8Array) {
   const stream = new InMemoryRandomAccessStream();
-  await stream.writeAsync(CryptographicBuffer.createFromByteArray(encoded));
+  await stream.writeAsync(IBuffer.fromBuffer(encoded));
   stream.seek(STREAM_START);
   const decoder = await BitmapDecoder.createAsync(stream);
   const size: PixelSize = {

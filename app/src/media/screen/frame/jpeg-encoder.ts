@@ -8,8 +8,8 @@ import { BitmapPixelFormat } from "winui-svelte/bindings/windows/graphics/imagin
 import { BitmapPropertySet } from "winui-svelte/bindings/windows/graphics/imaging/BitmapPropertySet";
 import { BitmapTypedValue } from "winui-svelte/bindings/windows/graphics/imaging/BitmapTypedValue";
 import { SoftwareBitmap } from "winui-svelte/bindings/windows/graphics/imaging/SoftwareBitmap";
-import { CryptographicBuffer } from "winui-svelte/bindings/windows/security/cryptography/CryptographicBuffer";
 import { Buffer as WinRtBuffer } from "winui-svelte/bindings/windows/storage/streams/Buffer";
+import { IBuffer } from "winui-svelte/bindings/windows/storage/streams/IBuffer";
 import { InMemoryRandomAccessStream } from "winui-svelte/bindings/windows/storage/streams/InMemoryRandomAccessStream";
 import { InputStreamOptions } from "winui-svelte/bindings/windows/storage/streams/InputStreamOptions";
 
@@ -53,7 +53,7 @@ async function readStream(stream: InMemoryRandomAccessStream) {
   const size = Number(stream.size);
   stream.seek(STREAM_START);
   const buffer = await stream.readAsync(new WinRtBuffer(size), size, InputStreamOptions.None);
-  return new Uint8Array(CryptographicBuffer.copyToByteArray(buffer));
+  return new Uint8Array(buffer.toBuffer());
 }
 
 // The JPEG of a SoftwareBitmap, scaled to `size` by WIC (Fant) when that differs from the bitmap. The
@@ -116,7 +116,7 @@ export async function encodeRgba({
   size?: PixelSize | undefined;
 }) {
   const bitmap = SoftwareBitmap.createCopyFromBuffer(
-    CryptographicBuffer.createFromByteArray(pixels),
+    IBuffer.fromBuffer(pixels),
     BitmapPixelFormat.Rgba8,
     width,
     height,
