@@ -28,5 +28,5 @@
       "@litertjs/core": ["./src/media/ocr/lens/model/litert-types.d.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "*.ts", "*.js"]
+  "include": ["entrypoints/**/*.ts", "src/**/*.ts", "src/**/*.svelte", "*.ts", "*.js"]
 }

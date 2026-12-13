@@ -10,8 +10,9 @@
   "scripts": {
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --import ./test-alias.ts --test \"src/**/*.test.ts\"",
-    "build": "bun run svelte:check && node --import ../scripts/scripts-alias.ts build.ts",
-    "compile": "tsrs --noEmit"
+    "build": "bun run svelte:check && winui build && node --import ../scripts/scripts-alias.ts ../scripts/copy-build-assets.ts --litert",
+    "compile": "tsrs --noEmit",
+    "winui:check": "winui check"
   },
   "dependencies": {
     "@gemini-live/messaging": "workspace:*",
@@ -20,7 +21,7 @@
     "@litertjs/core": "2.6.0",
     "@microsoft/dynwinrt": "0.1.0-preview.23",
     "svelte": "5.57.3",
-    "winui-svelte": "^0.0.22",
+    "winui-svelte": "link:../../winui-svelte",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
