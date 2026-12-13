@@ -1,0 +1,20 @@
+import path from "node:path";
+import { Worker } from "node:worker_threads";
+
+import { defineBackground } from "winui-svelte/entrypoints";
+
+import { startRelay } from "@/lib/relay.ts";
+
+export default defineBackground({
+  async main() {
+    await startRelay({
+      startWindow: port =>
+        new Worker(path.join(import.meta.dirname, "..", "dist", "window.js"), {
+          workerData: {
+            port
+          },
+          transferList: [port]
+        })
+    });
+  }
+});
