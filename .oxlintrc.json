@@ -11,6 +11,12 @@
       "rules": { "no-restricted-exports": "off" }
     },
     {
+      // The winui CLI loads winui.config.ts as plain Node ESM, which resolves no "@/" alias, so the shared
+      // build-asset module is imported by its relative path.
+      "files": ["app/winui.config.ts", "pill/winui.config.ts"],
+      "rules": { "house/no-parent-imports": "off" }
+    },
+    {
       "files": ["pill/src/raw-imports.d.ts"],
       "rules": {
         "no-restricted-exports": "off"
@@ -77,6 +83,10 @@
           {
             "reason": "Gemini web app ships this key in its own settings blob",
             "names": ["default_BardChatUi"]
+          },
+          {
+            "reason": "winui-svelte names its config hooks 'build:done', like WXT's",
+            "names": ["build:done"]
           }
         ]
       }

@@ -9,15 +9,21 @@ const FONT_DIRECTORY = path.join(import.meta.dirname, "..", "pill", "fonts");
 // `litert` beside the bundles
 const LITERT_FILES = ["litert_wasm_internal.js", "litert_wasm_internal.wasm"] as const;
 const LITERT_FOLDER = "litert";
-const LITERT_FLAG = "--litert";
 
-// Runs after `winui build` in the app's folder: puts what the bundles load at run time beside them
-const root = process.cwd();
-const outDirectory = path.join(root, "dist");
-await Promise.all(FONT_FILES.map(font => copyFile(path.join(FONT_DIRECTORY, font), path.join(outDirectory, font))));
+interface CopyBuildAssetsOptions {
+  readonly root: string;
+  readonly outDirectory: string;
+  readonly hasLitert?: boolean;
+}
 
-const HAS_LITERT = process.argv.includes(LITERT_FLAG);
-if (HAS_LITERT) {
+/** Puts what the bundles load at run time beside them; the `build:done` hook of each winui.config.ts calls it. */
+export async function copyBuildAssets({ root, outDirectory, hasLitert = false }: CopyBuildAssetsOptions) {
+  await Promise.all(FONT_FILES.map(font => copyFile(path.join(FONT_DIRECTORY, font), path.join(outDirectory, font))));
+
+  if (!hasLitert) {
+    return;
+  }
+
   const litertSource = path.join(
     path.dirname(createRequire(path.join(root, "package.json")).resolve("@litertjs/core/package.json")),
     "wasm"

@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { defineConfig } from "winui-svelte/config";
 
+import { copyBuildAssets } from "../scripts/copy-build-assets.ts";
 import { SRC_ALIAS } from "./alias.ts";
 
 const PROJECT_ROOT = import.meta.dirname;
@@ -14,10 +15,18 @@ export default defineConfig({
   },
   build: {
     entries: {
-      main: path.join(SRC, "main.ts"),
       window: path.join(SRC, "window.ts")
     },
     outDirectory: "dist"
+  },
+  hooks: {
+    async "build:done"({ root, outDirectory }) {
+      await copyBuildAssets({
+        root,
+        outDirectory,
+        hasLitert: false
+      });
+    }
   },
   vite: {
     resolve: {

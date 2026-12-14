@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "node dev/main.ts",
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
-    "build": "bun run svelte:check && winui build && node --import ../scripts/scripts-alias.ts ../scripts/copy-build-assets.ts",
+    "build": "bun run svelte:check && winui build",
     "test": "node --import ./test-alias.ts --test \"src/**/*.test.ts\"",
     "test:audit": "node --test dev/audit/audit.test.ts",
     "compile": "tsrs --noEmit",
