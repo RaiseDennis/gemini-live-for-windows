@@ -7,6 +7,7 @@ import { withMethods } from "@/shared/handover";
 import type { Installation } from "@/shared/installation";
 
 import { gateMicrophone, type MicGate } from "./mic_gate";
+import { isVirtualInput } from "./virtual_inputs";
 
 /** What the mic hands a newer bridge: the gates on the captures Glic holds, the mute and the pick. */
 export const micHandoverSchema = z.object({
@@ -46,6 +47,23 @@ async function defaultMicLabel() {
 }
 
 /**
+ * The first real microphone's id, so auto-pick (no mic chosen) never lands on a virtual/loopback
+ * device that would feed desktop audio to Gemini. Null when every input is virtual: fall back to the
+ * default rather than fail Live.
+ */
+async function firstRealMicId() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const real = devices.find(
+    device =>
+      device.kind === "audioinput" &&
+      device.deviceId &&
+      !MIC_ALIAS_IDS.has(device.deviceId) &&
+      !isVirtualInput(device.label)
+  );
+  return real?.deviceId ?? null;
+}
+
+/**
  * Takes over Glic's microphone: getUserMedia gets our processing, the app's mic pick and a mute
  * gate. `reopen` restarts a running Live so it reopens the microphone.
  */
@@ -63,8 +81,18 @@ export function installDesktopMic({
   /** The microphone picked in the app's menu (null = Windows' default), applied to every capture. */
   let micId: string | null = handover?.micId ?? null;
 
-  /** Rewrites Glic's getUserMedia constraints: audio gets our processing and mic pick, video never goes through. */
-  function withDesktopConstraints(constraints?: MediaStreamConstraints) {
+  /**
+   * Rewrites Glic's getUserMedia constraints: audio gets our processing and the resolved mic,
+   * video never goes through. `deviceId` is the explicit pick, or the auto-picked real mic, or
+   * null to open Windows' default.
+   */
+  function withDesktopConstraints({
+    constraints,
+    deviceId
+  }: {
+    constraints?: MediaStreamConstraints;
+    deviceId: string | null;
+  }) {
     if (!constraints) {
       return constraints;
     }
@@ -88,10 +116,10 @@ export function installDesktopMic({
       autoGainControl: true,
       voiceIsolation: true,
       // ideal, not exact: an unplugged pick falls back to the default instead of failing Live.
-      ...(micId
+      ...(deviceId
         ? {
             deviceId: {
-              ideal: micId
+              ideal: deviceId
             }
           }
         : {})
@@ -109,7 +137,16 @@ export function installDesktopMic({
       target: media,
       key: "getUserMedia",
       async value(constraints) {
-        const stream = await getUserMedia(withDesktopConstraints(constraints));
+        // No explicit pick: resolve the first real mic so Live never auto-opens a virtual/loopback
+        // device (which records desktop audio). This covers the devicechange reopen too, since that
+        // re-enters here. null keeps the explicit pick / default behaviour.
+        const deviceId = micId ?? (await firstRealMicId().catch(() => null));
+        const stream = await getUserMedia(
+          withDesktopConstraints({
+            constraints,
+            deviceId
+          })
+        );
         if (stream.getAudioTracks().length === 0) {
           return stream;
         }
@@ -190,7 +227,13 @@ export function installDesktopMic({
     async listMics() {
       const devices = await navigator.mediaDevices.enumerateDevices();
       return devices
-        .filter(device => device.kind === "audioinput" && device.deviceId && !MIC_ALIAS_IDS.has(device.deviceId))
+        .filter(
+          device =>
+            device.kind === "audioinput" &&
+            device.deviceId &&
+            !MIC_ALIAS_IDS.has(device.deviceId) &&
+            !isVirtualInput(device.label)
+        )
         .map(device => ({
           id: device.deviceId,
           label: device.label || "Microphone"
