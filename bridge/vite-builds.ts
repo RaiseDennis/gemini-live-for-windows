@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import type { InlineConfig } from "vite";
+import type { ViteDevBuildConfig } from "winui-svelte/config";
 
 // How the page bridges are built, for the release build (build.mjs) and for `bun run dev` alike (the
 // app's winui.config.ts hands these to winui-svelte's attached dev run as `dev.builds`, which rebuilds a
@@ -64,10 +65,11 @@ function bridgeBuild({ folder, name }: (typeof BRIDGES)[number]) {
       }
     }
   } satisfies InlineConfig;
-  return {
+  const build: ViteDevBuildConfig = {
     name,
     vite
   };
+  return build;
 }
 
 /** Every bridge's build. */

@@ -4,6 +4,8 @@ import { PageScriptName } from "@gemini-live/protocol/page-scripts";
 import { defineConfig } from "winui-svelte/config";
 
 import { BRIDGE_BUILDS, BRIDGES_OUT_DIR } from "../bridge/vite-builds.ts";
+import { EXTENSION_DEV_BUILD } from "../extension/scripts/dev-build.ts";
+import { DEV_HANDOFF_DIR } from "../extension/wxt.config.ts";
 import { copyBuildAssets } from "../scripts/copy-build-assets.ts";
 import { aliasPlugin } from "./alias.ts";
 import { nodeResolvePlugin } from "./node-resolve-plugin.ts";
@@ -13,8 +15,6 @@ import { WorkerEntry } from "./src/wiring/dev/worker-entries.ts";
 
 const PROJECT_ROOT = import.meta.dirname;
 const SRC = path.join(PROJECT_ROOT, "src");
-// Where the extension's dev build hands over each finished build (extension/scripts/mirror-build.ts)
-const EXTENSION_BUILD = path.join(PROJECT_ROOT, "..", "extension", ".output", "chrome-mv3");
 
 // main.js (the background entrypoint) starts the app, window.js is the UI thread (it carries the pill, the overlays and the
 // Google pages), host.js is the browsers' native messaging host, audio-worker.js is the audio
@@ -49,13 +49,13 @@ export default defineConfig({
       main: path.join("src", "wiring", "main-thread", "start-app.ts"),
       ui: path.join("src", "wiring", "ui-thread", "run-ui.ts")
     },
-    builds: BRIDGE_BUILDS,
+    builds: [...BRIDGE_BUILDS, EXTENSION_DEV_BUILD],
     pageScripts: Object.values(PageScriptName).map(name => ({
       name,
       file: path.join(BRIDGES_OUT_DIR, BRIDGE_FILES[name])
     })),
     extension: {
-      buildDir: EXTENSION_BUILD,
+      buildDir: DEV_HANDOFF_DIR,
       installDir: installedExtensionDir()
     }
   },

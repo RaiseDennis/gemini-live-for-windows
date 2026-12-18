@@ -4,15 +4,24 @@ import path from "node:path";
 import { z } from "@gemini-live/protocol/zod";
 import { defineConfig } from "wxt";
 
-import { mirrorBuild } from "./scripts/mirror-build";
+import { mirrorBuild } from "./scripts/mirror-build.ts";
 
 const ICON_SIZE_SMALL = 16;
 const ICON_SIZE_MEDIUM = 48;
 const ICON_SIZE_LARGE = 128;
 const BUILD_ID_RADIX = 36;
 
-// `bun run build:dev`, which `bun run dev` runs on every save (pill/dev/attach/extension-builds.ts)
+// `bun run build:dev`, which the app's dev run starts on every save (scripts/dev-build.ts)
 const DEV_MODE = "development";
+// WXT's output folder, each build in a subfolder named for its browser and mode
+const OUT_DIR = ".output";
+
+/**
+ * Where a dev build hands over each finished build, and the app's dev run copies the extension to the
+ * browsers from (`dev.extension` in app/winui.config.ts). A folder of its own beside WXT's, so a
+ * release build (which empties its folder) never reaches the browsers in a dev run.
+ */
+export const DEV_HANDOFF_DIR = path.join(import.meta.dirname, OUT_DIR, "dev-handoff");
 
 const { version } = z
   .looseObject({ version: z.string() })
@@ -31,12 +40,13 @@ function versionName(mode: string) {
 // WXT loads its config from the default export.
 export default defineConfig({
   srcDir: "src",
+  outDir: OUT_DIR,
   webExt: {
     disabled: true
   },
   hooks: {
-    // A dev build writes to chrome-mv3-dev (WXT's folder for the mode); the finished build is mirrored
-    // into chrome-mv3, the folder the app's dev run watches (scripts/mirror-build.ts)
+    // A dev build writes to WXT's folder for the mode, which it empties first; only the finished build
+    // is mirrored into the handoff folder the app's dev run watches (scripts/mirror-build.ts)
     async "build:done"(wxt) {
       if (wxt.config.mode !== DEV_MODE) {
         return;
@@ -44,7 +54,7 @@ export default defineConfig({
 
       await mirrorBuild({
         from: wxt.config.outDir,
-        to: path.join(wxt.config.outBaseDir, `${wxt.config.browser}-mv${wxt.config.manifestVersion}`)
+        to: DEV_HANDOFF_DIR
       });
     }
   },

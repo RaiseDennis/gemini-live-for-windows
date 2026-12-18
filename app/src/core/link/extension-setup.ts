@@ -1,7 +1,7 @@
 import fileSystem from "node:fs/promises";
 import path from "node:path";
 
-import { isDevRun } from "winui-svelte/dev/runtime";
+import { devParts } from "winui-svelte/dev/runtime";
 
 import { log } from "@/core/log/log.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -13,10 +13,11 @@ import { type BrowserProfile, signedInBrowser } from "./signed-in-browser.ts";
 const BLANK_PAGE = "about:blank";
 
 // Puts the extension's files somewhere a browser can load them from. While `bun run dev` runs, that
-// folder follows the extension's dev build instead (attachExtension, wiring/dev/dev-extension.ts), and
-// the shipped build must not overwrite it
+// folder, when it is the one the dev run keeps, follows the extension's dev build instead
+// (attachExtension, wiring/dev/dev-extension.ts), and the shipped build must not overwrite it
 async function copyShippedExtension({ shippedDir, targetDir }: { shippedDir: string; targetDir: string }) {
-  if (isDevRun()) {
+  const isKeptByDevRun = devParts.extension()?.installDir === targetDir;
+  if (isKeptByDevRun) {
     return;
   }
 
