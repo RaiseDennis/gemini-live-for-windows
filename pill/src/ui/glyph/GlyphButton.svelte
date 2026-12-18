@@ -26,6 +26,11 @@
   const props: Props = $props();
 
   const buttonClass = $derived.by(() => {
+    const isBare = props.kind === GlyphButtonKind.BARE;
+    if (isBare) {
+      return "live-round-button live-bare-button";
+    }
+
     const isAccent = props.kind === GlyphButtonKind.ACCENT;
     if (isAccent) {
       return "live-round-button live-accent-round";

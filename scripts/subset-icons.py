@@ -46,7 +46,10 @@ def code_points() -> list[int]:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    font = instancer.instantiateVariableFont(TTFont(sys.argv[1]), DEFAULT_STYLE)
+    font = TTFont(sys.argv[1])
+    # A static copy (already one style) has no axes to pin
+    if "fvar" in font:
+        font = instancer.instantiateVariableFont(font, DEFAULT_STYLE)
     points = code_points()
     options = subset.Options()
     options.layout_features = []  # icons are reached by code point, never by ligature name

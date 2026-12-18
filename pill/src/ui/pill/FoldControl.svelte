@@ -18,6 +18,9 @@
   const { glyphSize }: Props = $props();
 
   const MUTED_BADGE_ICON_SIZE = 14;
+  // The badge lands as the capsule becomes the orb (its fade ends with the fold), and leaves at once on
+  // an unfold, where the mic button that comes back shows the mute: faded slowly, both showed it
+  const BADGE_IN_DELAY_MILLISECONDS = Motion.FOLD_MILLISECONDS - Motion.STANDARD_MILLISECONDS;
 
   const foldLabel = $derived.by(() => {
     if (collapse.isCollapsed) {
@@ -34,21 +37,22 @@
   <GlyphButton
     column={0}
     {glyphSize}
-    kind={GlyphButtonKind.ROUND}
+    kind={GlyphButtonKind.BARE}
     label={foldLabel}
     onpress={toggleCollapse}
     part={PillPart.COLLAPSE}
     toolTip={foldLabel}
   >
     {#snippet icon()}
-      <MorphIcon class="live-path-round" isSecond={collapse.isCollapsed} pathData={foldPathData} size={glyphSize} />
+      <MorphIcon class="live-path-bare" isSecond={collapse.isCollapsed} pathData={foldPathData} size={glyphSize} />
     {/snippet}
   </GlyphButton>
   {#if collapse.isCollapsed && view.isMuted}
     <grid
       class="live-muted-fill muted-badge"
       isHitTestVisible={false}
-      transition:fade={{ duration: Motion.STANDARD_MILLISECONDS }}
+      in:fade={{ delay: BADGE_IN_DELAY_MILLISECONDS, duration: Motion.STANDARD_MILLISECONDS }}
+      out:fade={{ duration: Motion.COLLAPSE_FADE_MILLISECONDS }}
     >
       <Path
         class="live-path-muted badge-icon"

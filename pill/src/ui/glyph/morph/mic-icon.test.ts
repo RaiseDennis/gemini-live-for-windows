@@ -36,6 +36,21 @@ describe("mic icon", () => {
     );
   });
 
+  it("is the Gemini app's mic_off once muted: slash, capsule arch, stem, cup and its right piece", () => {
+    const muted = micPathData({
+      progress: 1,
+      size: SIZE
+    });
+    assert.equal(figuresOf(muted), 5);
+    assert.equal(
+      micPathData({
+        progress: 2,
+        size: SIZE
+      }),
+      muted
+    );
+  });
+
   it("keeps every point inside the icon", () => {
     for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
       const numbers =
