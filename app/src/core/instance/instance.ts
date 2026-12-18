@@ -71,7 +71,8 @@ export function isInstanceRunning({ pipePath = ACTIVATE_PIPE }: { pipePath?: str
   });
 }
 
-function forwardTrigger({ pipePath = ACTIVATE_PIPE, trigger }: { pipePath?: string; trigger: KeyTrigger }) {
+// Hands a launch's press to the running app; false when no app answers
+export function forwardTrigger({ pipePath = ACTIVATE_PIPE, trigger }: { pipePath?: string; trigger: KeyTrigger }) {
   return askInstance({
     pipePath,
     ask: messaging => messaging.sendMessage(ActivationMessage.TRIGGER, trigger)
