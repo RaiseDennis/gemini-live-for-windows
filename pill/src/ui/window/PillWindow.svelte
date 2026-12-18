@@ -174,6 +174,7 @@
         <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
              around the orb leaves it out entirely once the orb settles -->
         <border
+          class="card"
           {@attach foldWithPill()}
           {@attach trackPart(PillPart.CARD)}
           isHitTestVisible={!collapse.isCollapsed}
@@ -193,5 +194,14 @@
     padding-top: 16px;
     padding-right: 18px;
     padding-left: 18px;
+  }
+
+  /* The points the pill's rise and the card's fold scale about (pill-show.ts, card-fold.ts) */
+  .dock {
+    transform-origin: center bottom;
+  }
+
+  .card {
+    transform-origin: right bottom;
   }
 </style>

@@ -6,27 +6,25 @@ import { Motion } from "@/ui/motion/motion.ts";
 
 // Googlebook's pill motion (the WPF pill's Motion.cs, which matched it): it rises out of the taskbar on
 // the emphasized decelerate curve, and sinks back on the accelerate curve, scaling about its bottom.
-const ORIGIN = "center bottom";
-
+// The bottom is the container's transform-origin in its stylesheet (PillWindow.svelte), not a keyframe
+// value: an origin in the keyframes kept the animation off the composition thread, where it drew its
+// start pose and then its end, nothing between.
 const SHOWN = {
   opacity: 1,
   translate: "0px 0px",
-  scale: "1",
-  transformOrigin: ORIGIN
+  scale: "1"
 };
 
 const RISING_FROM = {
   opacity: 0,
   translate: `0px ${Motion.PILL_RISE}px`,
-  scale: String(Motion.PILL_SCALE),
-  transformOrigin: ORIGIN
+  scale: String(Motion.PILL_SCALE)
 };
 
 const SUNK = {
   opacity: 0,
   translate: `0px ${Motion.PILL_SINK}px`,
-  scale: String(Motion.PILL_SCALE),
-  transformOrigin: ORIGIN
+  scale: String(Motion.PILL_SCALE)
 };
 
 const isShowable = createGuard(

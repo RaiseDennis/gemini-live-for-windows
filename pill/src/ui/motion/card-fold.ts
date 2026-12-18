@@ -8,21 +8,19 @@ import { Motion } from "@/ui/motion/motion.ts";
 
 // The conversation above the pill folds with it: on a fold it sinks and shrinks toward the orb at the
 // right end while it fades, on an unfold it rises back out of it, on the capsule's own timing. The card
-// stays in the layout either way, only unseen while folded.
-const ORIGIN = "right bottom";
-
+// stays in the layout either way, only unseen while folded. It shrinks toward its bottom right, the
+// card's transform-origin in its stylesheet (PillWindow.svelte): an origin in the keyframes kept the
+// animation off the composition thread, where it drew no frame between its start and its end.
 const SHOWN = {
   opacity: 1,
   translate: "0px 0px",
-  scale: "1",
-  transformOrigin: ORIGIN
+  scale: "1"
 };
 
 const FOLDED = {
   opacity: 0,
   translate: `0px ${Motion.CARD_FOLD_DROP}px`,
-  scale: String(Motion.CARD_FOLD_SCALE),
-  transformOrigin: ORIGIN
+  scale: String(Motion.CARD_FOLD_SCALE)
 };
 
 /**
