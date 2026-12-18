@@ -101,9 +101,10 @@ if (-not $buildsOnly) {
     Get-Process GeminiLiveHost -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
-# A dev install ships the threads in the runner format too, so a later `bun run dev` takes the running app's
-# threads over in place; a release ships the plain bundle (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts)
-$env:GEMINI_LIVE_THREAD_FORMAT = if ($release) { 'bundle' } else { 'runner' }
+# How the threads ship (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts). A dev install is meant to ship the
+# runner format too, so a later `bun run dev` takes the running app's threads over in place; it waits on
+# winui-svelte's runner build applying the app's Vite plugins (the `@/` alias), so every build ships the bundle
+$env:GEMINI_LIVE_THREAD_FORMAT = 'bundle'
 Invoke-Native 'app build' { bun run --cwd $root --filter '@gemini-live/app' build }
 New-Item -ItemType Directory $layout | Out-Null
 Copy-Item (Join-Path $root 'app\dist\*') $layout -Recurse -Force
@@ -172,12 +173,33 @@ if (-not $release) {
 
 # Installs $package as an update; only if Windows refuses (e.g. switching between Signed and
 # Register) does it fall back to removing the old one first.
+# Windows can report an install as done while its registration failed ("Element not found" reading the
+# package repository, AppXDeploymentServer event 323); every launch then stays suspended and never runs
+function Test-RegistrationFailed([datetime] $since) {
+    $failures = Get-WinEvent -FilterHashtable @{
+        LogName   = 'Microsoft-Windows-AppXDeploymentServer/Operational'
+        StartTime = $since
+        Id        = 323
+    } -ErrorAction SilentlyContinue | Where-Object Message -like "*$name*"
+    return @($failures).Count -gt 0
+}
+
 function Install-InPlace([scriptblock] $install) {
+    $started = Get-Date
     try { & $install }
     catch {
         Write-Host "   in-place update refused ($($_.Exception.Message.Split([Environment]::NewLine)[0])); reinstalling"
         Get-AppxPackage $name | Remove-AppxPackage
+        $started = Get-Date
         & $install
+    }
+
+    # A second install of the same package registers it
+    if (Test-RegistrationFailed $started) {
+        Write-Host '   Windows did not register the package; installing it again'
+        $retried = Get-Date
+        & $install
+        if (Test-RegistrationFailed $retried) { throw 'Windows did not register the package' }
     }
 }
 
@@ -226,7 +248,7 @@ else {
     }
 
     Write-Host '== install'
-    Install-InPlace { Add-AppxPackage $msix -ForceApplicationShutdown }
+    Install-InPlace { Add-AppxPackage $msix -ForceApplicationShutdown -ForceUpdateFromAnyVersion }
 }
 
 $pkg = Get-AppxPackage $name
