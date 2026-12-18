@@ -1,3 +1,19 @@
+<script lang="ts" module>
+  import { registerControls } from "winui-svelte";
+  import * as border from "winui-svelte/bindings/microsoft/ui/xaml/controls/Border";
+  import * as grid from "winui-svelte/bindings/microsoft/ui/xaml/controls/Grid";
+  import * as stackPanel from "winui-svelte/bindings/microsoft/ui/xaml/controls/StackPanel";
+
+  // The plain controls the pill's markup names (<grid>, <border>, <stack-panel>), registered where
+  // they are used: each evaluation of this module registers them again, so a dev swap that made
+  // winui-svelte's control list anew is mended by the next save of this file
+  registerControls({
+    ...border,
+    ...grid,
+    ...stackPanel
+  });
+</script>
+
 <script lang="ts">
   import { arePreviewsOpen } from "@/lib/display/display-previews.svelte.ts";
   import { setPillWindow } from "@/lib/pill-window.ts";

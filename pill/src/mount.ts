@@ -28,10 +28,7 @@ export async function mountPill({
   clipWindow?: WindowClipper;
   onStart?: (pill: MountedPill) => void;
 }) {
-  const { mountControl, registerControls } = await import("winui-svelte");
-  const border = await import("winui-svelte/bindings/microsoft/ui/xaml/controls/Border");
-  const grid = await import("winui-svelte/bindings/microsoft/ui/xaml/controls/Grid");
-  const stackPanel = await import("winui-svelte/bindings/microsoft/ui/xaml/controls/StackPanel");
+  const { mountControl } = await import("winui-svelte");
   const { createHostChannel, createMessagePortTransport } = await import("winui-svelte/state");
   const { installAnimations } = await import("winui-svelte/web-apis/animations");
   const { installPage } = await import("winui-svelte/web-apis/page");
@@ -42,11 +39,6 @@ export async function mountPill({
   const { createWindowsPreviewSource } = await import("@/lib/capture/windows-preview-source.ts");
   const channel = createHostChannel<PillAction, WindowProtocol>({ transport: createMessagePortTransport({ port }) });
 
-  registerControls({
-    ...border,
-    ...grid,
-    ...stackPanel
-  });
   await connectView({ channel });
   setWindowClipper(clipWindow);
   await runWindow({
