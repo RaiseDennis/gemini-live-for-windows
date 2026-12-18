@@ -28,6 +28,18 @@ export const RectOffset = {
   BOTTOM: 12
 } as const;
 
+// The Win32 RECT at `offset` of `memory` as an origin and a size
+export function readRect({ memory, offset = 0 }: { memory: DynComRawMemory; offset?: number }) {
+  const left = memory.readI32(offset + RectOffset.LEFT);
+  const top = memory.readI32(offset + RectOffset.TOP);
+  return {
+    x: left,
+    y: top,
+    width: memory.readI32(offset + RectOffset.RIGHT) - left,
+    height: memory.readI32(offset + RectOffset.BOTTOM) - top
+  };
+}
+
 // UTF-16 bytes as text, up to the first null terminator
 export function decodeWideString(bytes: Buffer) {
   const text = bytes.toString("utf16le");

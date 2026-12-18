@@ -1,6 +1,8 @@
 import { roInitialize } from "@microsoft/dynwinrt";
 
 import { readLines } from "@/media/ocr/ocr.ts";
+import { createStreamScreenCapture } from "@/media/screen/frame/stream-capture.ts";
+import { ownWindowRects } from "@/media/screen/mask/own-windows.ts";
 import { createScreenCapture } from "@/media/screen/screen-capture.ts";
 
 import { serveScreenCapture } from "./screen-capture-worker-host.ts";
@@ -16,9 +18,19 @@ export function startScreenCaptureWorker({ port }: { port: CapturePort | null })
   }
 
   roInitialize();
+  const capture = createStreamScreenCapture({ fallback: createScreenCapture() });
   serveScreenCapture({
     port,
-    screenCapture: createScreenCapture(),
+    // Our own windows are read at each grab and painted out of its frame: Gemini never sees the pill,
+    // its caption card or a menu of ours (the user's own recordings still do, unlike capture exclusion)
+    screenCapture: {
+      grab: request =>
+        capture.grab({
+          ...request,
+          masks: ownWindowRects()
+        }),
+      dispose: () => capture.dispose()
+    },
     // The Hebrew model loads once, at the first read, and stays loaded for the thread's lifetime;
     // its WebAssembly resolves from this bundle's own folder (litert beside it)
     readLines,
