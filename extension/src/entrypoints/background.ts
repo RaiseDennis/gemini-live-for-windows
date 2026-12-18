@@ -8,15 +8,14 @@
 //
 // This service worker is only a shell: MV3 cannot replace a service worker's code without reloading
 // the extension, so the logic runs in the runner page (src/entrypoints/runner), where a dev run swaps
-// it live. The shell keeps that page open, forwards the events it listens to, makes the chrome.* calls
-// it cannot (an offscreen document has only chrome.runtime), and keeps the one event that must not be
-// missed while the runner starts.
+// it live. The shell keeps that page open, forwards the events it listens to (held until the runner's
+// modules listen, so none is lost while it starts) and makes the chrome.* calls it cannot (an
+// offscreen document has only chrome.runtime).
 
 import { defineExtensionShell } from "winui-svelte/dev/extension/shell";
 
 import { ExposedCall, ForwardedEvent, RUNNER_PAGE } from "@/lib/shell/contract";
 import { isHostRelay } from "@/lib/shell/relay";
-import { StorageKey } from "@/lib/shell/storage-keys";
 
 // WXT discovers entrypoints by their default export, so this one file is exempt from the
 // named-exports rule.
@@ -27,18 +26,6 @@ export default defineBackground(() => {
     expose: Object.values(ExposedCall)
   });
   const runnerUrl = browser.runtime.getURL(`/${RUNNER_PAGE}`);
-
-  // The user dragging the folder onto this browser (again) claims the session for it. A forwarded
-  // event can arrive before the runner's modules listen, so this one is stored for the runner to take
-  // (src/lib/session/instance.ts)
-  browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
-    await browser.storage.local.set({
-      [StorageKey.PENDING_INSTALL]: {
-        reason,
-        previousVersion
-      }
-    });
-  });
 
   // The runner hands over a message the app sent over the link (a dev swap); only the shell can run it
   browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse: (response: unknown) => void) => {

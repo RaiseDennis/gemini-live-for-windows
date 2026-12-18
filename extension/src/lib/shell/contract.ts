@@ -27,8 +27,8 @@ export const ForwardedEvent = {
   STARTUP: "runtime.onStartup",
   ALARM: "alarms.onAlarm",
   COOKIE_CHANGED: "cookies.onChanged",
-  /** How the runner hears of an install the shell kept (StorageKey.PENDING_INSTALL). */
-  STORAGE_CHANGED: "storage.onChanged"
+  /** The user dragging the folder onto this browser (again) claims the session (src/lib/session/instance.ts). */
+  INSTALLED: "runtime.onInstalled"
 } as const;
 
 /** The chrome.* functions the shell calls for the runner (src/lib/shell/chrome-calls.ts types them). */
@@ -39,7 +39,6 @@ export const ExposedCall = {
   GET_ALARM: "alarms.get",
   READ_STORAGE: "storage.local.get",
   WRITE_STORAGE: "storage.local.set",
-  REMOVE_STORAGE: "storage.local.remove",
   GET_MANIFEST: "runtime.getManifest",
   RELOAD: "runtime.reload",
   // The one-shot form of native messaging: connectNative needs a context that holds a port, and an

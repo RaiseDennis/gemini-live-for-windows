@@ -10,7 +10,7 @@ import { linkSlotPart } from "@/lib/link/link-state";
 import { alarmSchema, cookieChangeSchema, createAlarm, getAlarm } from "@/lib/shell/chrome-calls";
 import { ForwardedEvent } from "@/lib/shell/contract";
 
-import { isPendingInstallChange, takePendingInstall } from "./instance";
+import { type Install, installSchema, recordInstall } from "./instance";
 import { nextRotationAt, rotateGoogleSession, rotationPart } from "./refresh";
 import { reloadIfUpdated } from "./self-update";
 
@@ -62,13 +62,13 @@ export function startSession({ part }: PageScriptContext) {
     slot,
     rotation
   });
-  // An install is taken once, so a check at start and a storage change at the same time never both claim
+  // Installs are recorded one at a time, in the order the shell forwarded them
   let installs = Promise.resolve();
 
-  function takeInstall() {
+  function takeInstall(install: Install) {
     installs = installs
       .then(async () => {
-        const isClaim = await takePendingInstall();
+        const isClaim = await recordInstall(install);
         if (isClaim) {
           await link.announceClaim();
         }
@@ -118,10 +118,11 @@ export function startSession({ part }: PageScriptContext) {
       }
     }),
     onExtensionEvent({
-      event: ForwardedEvent.STORAGE_CHANGED,
-      listener(changes) {
-        if (isPendingInstallChange(changes)) {
-          takeInstall();
+      event: ForwardedEvent.INSTALLED,
+      listener(details) {
+        const parsed = installSchema.safeParse(details);
+        if (parsed.success) {
+          takeInstall(parsed.data);
         }
       }
     })
@@ -136,7 +137,6 @@ export function startSession({ part }: PageScriptContext) {
       periodInMinutes: LINK_KEEPALIVE_MINUTES
     }
   }).catch(report);
-  takeInstall();
 
   return {
     stop() {

@@ -4,7 +4,7 @@
 import type { ExtensionInstance } from "@gemini-live/protocol/link";
 import { z } from "@gemini-live/protocol/zod";
 
-import { disableExtension, getManifest, readStorage, removeStorage, writeStorage } from "@/lib/shell/chrome-calls";
+import { disableExtension, getManifest, readStorage, writeStorage } from "@/lib/shell/chrome-calls";
 import { StorageKey } from "@/lib/shell/storage-keys";
 
 /** The onInstalled reasons that mean the extension was (re)loaded from its folder. */
@@ -13,22 +13,17 @@ enum InstallReason {
   UPDATE = "update"
 }
 
-const installSchema = z.object({
+/** runtime.onInstalled's details, as the shell forwards them. */
+export const installSchema = z.looseObject({
   reason: z.string(),
   previousVersion: z.string().optional()
 });
-type Install = z.infer<typeof installSchema>;
+export type Install = z.infer<typeof installSchema>;
 
 const storedSchema = z.object({
   [StorageKey.INSTANCE_ID]: z.string().min(1).optional(),
   [StorageKey.CLAIMED_AT]: z.number().optional(),
-  [StorageKey.SELF_RELOAD]: z.boolean().optional(),
-  [StorageKey.PENDING_INSTALL]: installSchema.optional()
-});
-
-// A storage.onChanged that set the install the shell keeps
-const pendingInstallChangeSchema = z.looseObject({
-  [StorageKey.PENDING_INSTALL]: z.looseObject({ newValue: installSchema })
+  [StorageKey.SELF_RELOAD]: z.boolean().optional()
 });
 
 async function readStored() {
@@ -61,7 +56,7 @@ export async function markSelfReload() {
  * loaded again (a re-drag) that we did not reload ourselves. A new version is the app's update.
  * Whether it was a claim.
  */
-async function recordInstall({ reason, previousVersion }: Install) {
+export async function recordInstall({ reason, previousVersion }: Install) {
   const stored = await readStored();
   await writeStorage({ [StorageKey.SELF_RELOAD]: false });
   const { version } = await getManifest();
@@ -73,25 +68,6 @@ async function recordInstall({ reason, previousVersion }: Install) {
   }
 
   return isClaim;
-}
-
-/** Whether a forwarded storage.onChanged is the shell keeping an install for the runner. */
-export function isPendingInstallChange(changes: unknown) {
-  return pendingInstallChangeSchema.safeParse(changes).success;
-}
-
-/**
- * Takes the install the shell kept (src/entrypoints/background.ts), if there is one, and records it;
- * whether it claimed the session. Taken once: it is removed as it is read.
- */
-export async function takePendingInstall() {
-  const pending = (await readStored())[StorageKey.PENDING_INSTALL];
-  if (pending === undefined) {
-    return false;
-  }
-
-  await removeStorage([StorageKey.PENDING_INSTALL]);
-  return recordInstall(pending);
 }
 
 /** The user added the extension to another browser since: turn this one off there. */

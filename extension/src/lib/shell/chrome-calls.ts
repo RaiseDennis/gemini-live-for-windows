@@ -97,13 +97,6 @@ export async function writeStorage(items: Partial<Record<StorageKey, string | nu
   });
 }
 
-export async function removeStorage(keys: readonly StorageKey[]) {
-  await callExtensionApi({
-    path: ExposedCall.REMOVE_STORAGE,
-    args: [keys]
-  });
-}
-
 /** The manifest the running extension loaded with. */
 export async function getManifest() {
   return manifestSchema.parse(await callExtensionApi({ path: ExposedCall.GET_MANIFEST }));

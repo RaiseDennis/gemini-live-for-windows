@@ -5,10 +5,5 @@ export enum StorageKey {
   /** When the user last added this install. */
   CLAIMED_AT = "claimedAt",
   /** Set just before this extension reloads itself, so the reload is not taken for the user's. */
-  SELF_RELOAD = "selfReload",
-  /**
-   * The latest onInstalled, kept by the shell until the runner takes it: a forwarded event can reach
-   * the runner before its modules listen, and this one claims the session, so it must not be lost.
-   */
-  PENDING_INSTALL = "pendingInstall"
+  SELF_RELOAD = "selfReload"
 }
