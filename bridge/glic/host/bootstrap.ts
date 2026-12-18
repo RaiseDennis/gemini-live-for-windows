@@ -30,10 +30,19 @@ interface BootEvents {
   onFailed(): void;
 }
 
-/** What the bootstrap hands a newer bridge: whether Glic adopted the host, else its listeners so far. */
+/**
+ * What the bootstrap hands a newer bridge: whether Glic adopted the host, else its listeners so far.
+ * Checked by a guard and used as it is: parsing would wrap each listener in a new function.
+ */
 export const bootHandoverSchema = z.object({
   isBooted: z.boolean(),
-  handlers: z.array(z.custom<EventListener>(value => typeof value === "function"))
+  // Each an EventListener: called with the window's event, returns nothing
+  handlers: z.array(
+    z.function({
+      input: [z.instanceof(Event)],
+      output: z.void()
+    })
+  )
 });
 type BootHandover = z.infer<typeof bootHandoverSchema>;
 

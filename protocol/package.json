@@ -12,9 +12,11 @@
     "./link": "./src/link.ts",
     "./google-session": "./src/google-session.ts",
     "./glic-payload": "./src/glic-payload.ts",
+    "./bridge-swap": "./src/bridge-swap.ts",
     "./pill-dev": "./src/pill/pill-dev.ts",
     "./zod": "./src/zod.ts",
     "./zod-guard": "./src/zod-guard.ts",
+    "./json": "./src/json.ts",
     "./windows-app-sdk": "./src/windows-app-sdk.ts",
     "./app-data": "./src/app-data.ts"
   },

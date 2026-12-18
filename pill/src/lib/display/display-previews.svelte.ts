@@ -1,10 +1,12 @@
 import type { PillView } from "@gemini-live/protocol/view";
+import { z } from "@gemini-live/protocol/zod";
+import { VOID_METHOD_SCHEMA } from "@gemini-live/protocol/zod-guard";
 import { untrack } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { setBitmapPixels, writeableBitmapOf } from "winui-svelte/media";
 
 import { createCaptureManager } from "@/lib/capture/capture-manager.ts";
-import type { CaptureManager } from "@/lib/capture/capture-manager.ts";
+import { captureManagerSchema, previewSourceSchema } from "@/lib/capture/capture-schema.ts";
 import type { PreviewFrame, PreviewSource } from "@/lib/capture/capture-schema.ts";
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { reportProblem } from "@/lib/report-problem.ts";
@@ -23,27 +25,28 @@ class PreviewOpenState {
   isOpen = $state(false);
 }
 
-interface PreviewsState {
-  images: SvelteMap<string, PreviewImage>;
-  displayIdOfCapture: SvelteMap<string, string>;
-  frameCounts: SvelteMap<string, number>;
-  previewState: { isOpen: boolean };
-  source: PreviewSource | undefined;
-  manager: CaptureManager | undefined;
-  statsTimer: NodeJS.Timeout | undefined;
-}
+const previewsStateSchema = z.object({
+  images: z.instanceof(Map<string, PreviewImage>),
+  displayIdOfCapture: z.instanceof(Map<string, string>),
+  frameCounts: z.instanceof(Map<string, number>),
+  previewState: z.object({ isOpen: z.boolean() }),
+  source: previewSourceSchema.optional(),
+  manager: captureManagerSchema.optional(),
+  stopStatsTimer: VOID_METHOD_SCHEMA.optional()
+});
 
 // The installed source and the captures running, kept through dev hot swaps of this file
-const kept = keptAcrossSwaps<PreviewsState>({
+const kept = keptAcrossSwaps({
   name: "lib/display/display-previews",
+  schema: previewsStateSchema,
   create: () => ({
-    images: new SvelteMap(),
-    displayIdOfCapture: new SvelteMap(),
-    frameCounts: new SvelteMap(),
+    images: new SvelteMap<string, PreviewImage>(),
+    displayIdOfCapture: new SvelteMap<string, string>(),
+    frameCounts: new SvelteMap<string, number>(),
     previewState: new PreviewOpenState(),
     source: undefined,
     manager: undefined,
-    statsTimer: undefined
+    stopStatsTimer: undefined
   })
 });
 const { images, displayIdOfCapture, frameCounts, previewState } = kept;
@@ -54,24 +57,25 @@ function countFrame(displayId: string) {
 
 function startStats() {
   const isWanted = process.env[STATS_VARIABLE] === STATS_ENABLED_VALUE;
-  const isRunning = kept.statsTimer !== undefined;
+  const isRunning = kept.stopStatsTimer !== undefined;
   const isSkipped = !isWanted || isRunning;
   if (isSkipped) {
     return;
   }
 
-  kept.statsTimer = setInterval(() => {
+  const timer = setInterval(() => {
     for (const [displayId, count] of frameCounts) {
       reportProblem(`preview ${displayId} delivered ${count} fps`);
     }
 
     frameCounts.clear();
   }, STATS_INTERVAL_MILLISECONDS);
+  kept.stopStatsTimer = () => clearInterval(timer);
 }
 
 function stopStats() {
-  clearInterval(kept.statsTimer);
-  kept.statsTimer = undefined;
+  kept.stopStatsTimer?.();
+  kept.stopStatsTimer = undefined;
   frameCounts.clear();
 }
 

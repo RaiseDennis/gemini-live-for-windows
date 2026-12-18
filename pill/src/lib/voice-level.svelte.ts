@@ -1,4 +1,5 @@
 import { GlowMode } from "@gemini-live/protocol/view";
+import { z } from "@gemini-live/protocol/zod";
 
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { view } from "@/lib/view.svelte.ts";
@@ -13,6 +14,10 @@ class HeldLevel {
 
 const held = keptAcrossSwaps({
   name: "lib/voice-level",
+  schema: z.object({
+    level: z.number(),
+    isUser: z.boolean()
+  }),
   create: () => new HeldLevel()
 });
 

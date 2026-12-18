@@ -17,7 +17,7 @@ interface Downlink {
 /** What the tap hands a newer bridge: the downlinks still streaming, so it reads on from there. */
 export const downlinkHandoverSchema = z.array(
   z.object({
-    xhr: z.custom<XMLHttpRequest>(value => typeof XMLHttpRequest !== "undefined" && value instanceof XMLHttpRequest),
+    xhr: z.lazy(() => z.instanceof(XMLHttpRequest)),
     offset: z.number().int().nonnegative()
   })
 );

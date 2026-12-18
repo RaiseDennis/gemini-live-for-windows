@@ -1,20 +1,32 @@
 // What a bridge hands the next one is checked, never trusted: an older bridge may hand over another
-// shape, and a part that does not fit is started afresh rather than misread.
-import { z } from "@gemini-live/protocol/zod";
+// shape, and a part that does not fit is started afresh rather than misread, and named in the swap's
+// report so it is never dropped silently.
+import type { z } from "@gemini-live/protocol/zod";
 import { createGuard } from "@gemini-live/protocol/zod-guard";
 
 /**
- * A schema for a live object of the previous bridge, told apart by its methods. It only checks:
- * the object itself is used, never a parsed copy, which would lose its identity and state.
+ * A part of the handover: the previous bridge's own value when it fits `schema`, else undefined. Only
+ * checked, never parsed: a parsed copy would lose the live objects' identity, methods and state. A
+ * value that was handed over but does not fit is reported through `rebuilt` under `name`.
  */
-export function withMethods<TObject>(methods: readonly string[]) {
-  const hasMethods = createGuard(
-    z.looseObject(Object.fromEntries(methods.map(name => [name, z.instanceof(Function)])))
-  );
-  return z.custom<TObject>(value => hasMethods(value));
-}
+export function handoverPart<TSchema extends z.ZodType>({
+  name,
+  schema,
+  value,
+  rebuilt
+}: {
+  name: string;
+  schema: TSchema;
+  value: unknown;
+  rebuilt: (part: string) => void;
+}) {
+  if (createGuard(schema)(value)) {
+    return value;
+  }
 
-/** A part of the handover: absent, or dropped when it does not fit. */
-export function handoverPart<TSchema extends z.ZodType>(schema: TSchema) {
-  return schema.optional().catch(undefined);
+  if (value !== undefined) {
+    rebuilt(name);
+  }
+
+  return undefined;
 }

@@ -8,6 +8,7 @@
 // and both ends call sendMessage(type, data) / onMessage(type, handler) as with the library. The
 // signatures use the library's own public types.
 
+import { jsonValueSchema } from "@gemini-live/protocol/json";
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard, isError } from "@gemini-live/protocol/zod-guard";
 import type { GetDataType, GetReturnType, MaybePromise, Message, RemoveListenerCallback } from "@webext-core/messaging";
@@ -58,7 +59,7 @@ const isRequest = createGuard(
   z.looseObject({
     id: z.number(),
     type: z.string(),
-    data: z.unknown().optional(),
+    data: jsonValueSchema.optional(),
     timestamp: z.number()
   })
 );
@@ -66,7 +67,7 @@ const isRequest = createGuard(
 const isReply = createGuard(
   z.looseObject({
     replyTo: z.number(),
-    res: z.unknown().optional(),
+    res: jsonValueSchema.optional(),
     err: z.string().nullish()
   })
 );

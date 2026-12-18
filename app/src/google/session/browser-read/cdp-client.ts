@@ -1,3 +1,4 @@
+import { jsonValueSchema } from "@gemini-live/protocol/json";
 import { z } from "@gemini-live/protocol/zod";
 import { WebSocket } from "ws";
 
@@ -5,7 +6,7 @@ const SEND_TIMEOUT_MS = 10_000;
 
 const cdpFrameSchema = z.object({
   id: z.number(),
-  result: z.unknown().optional(),
+  result: jsonValueSchema.optional(),
   error: z.object({ message: z.string() }).optional()
 });
 

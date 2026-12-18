@@ -224,7 +224,16 @@ export const EMPTY_PILL_VIEW: PillView = {
 // A rectangle in physical pixels
 export type PillRegion = z.infer<typeof regionSchema>;
 // Shows only `region` of a window and takes clicks only there; null, all of it
-export type WindowClipper = (options: { hwnd: bigint; region: PillRegion | null }) => void;
+export const windowClipperSchema = z.function({
+  input: [
+    z.object({
+      hwnd: z.bigint(),
+      region: regionSchema.nullable()
+    })
+  ],
+  output: z.void()
+});
+export type WindowClipper = z.infer<typeof windowClipperSchema>;
 
 export function previewFramesPerSecond({ displays, pillDisplay }: Pick<PillView, "displays" | "pillDisplay">) {
   const own = displays.find(display => display.id === pillDisplay);

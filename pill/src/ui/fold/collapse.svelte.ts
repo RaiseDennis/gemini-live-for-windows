@@ -1,3 +1,5 @@
+import { z } from "@gemini-live/protocol/zod";
+
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { clipPillWindow } from "@/lib/pill-window.ts";
 import { announceFold } from "@/ui/fold/fold-listeners.ts";
@@ -6,6 +8,10 @@ import { Motion } from "@/ui/motion/motion.ts";
 // The width the unfolded pill and the caption card above it share, and so the window's width; every
 // other width is the content's own
 export const PILL_WIDTH = 468;
+
+// The folded capsule is a circle as wide as the pill is tall (the orb); the capsule's width glides
+// between this and PILL_WIDTH
+export const ORB_WIDTH = 76;
 
 // A switch that needs no glide (the width did not change) still ends, by this long after the click
 const GLIDE_GUARD_MILLISECONDS = Motion.UNFOLD_MILLISECONDS + 120;
@@ -26,6 +32,12 @@ class CollapseState {
 // Kept through dev hot swaps: a fold forgotten while the window stays clipped to the orb shows nothing
 export const collapse = keptAcrossSwaps({
   name: "ui/fold/collapse",
+  schema: z.object({
+    isCollapsed: z.boolean(),
+    isGliding: z.boolean(),
+    isFoldWanted: z.boolean(),
+    latestClick: z.number()
+  }),
   create: () => new CollapseState()
 });
 

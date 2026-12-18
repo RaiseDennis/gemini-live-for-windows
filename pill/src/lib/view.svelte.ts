@@ -6,6 +6,7 @@ import {
   VIEW_NAME
 } from "@gemini-live/protocol/view";
 import type { PillAction, PillView, WindowProtocol } from "@gemini-live/protocol/view";
+import { z } from "@gemini-live/protocol/zod";
 import { hostState } from "winui-svelte/state";
 import type { HostChannel, HostState } from "winui-svelte/state";
 
@@ -25,9 +26,27 @@ class ViewConnection {
   isValid = $state(false);
 }
 
+// A connection's shape, as far as this module uses it
+const connectionSchema = z.object({
+  channel: z.object({
+    send: z.function({
+      input: [pillActionSchema],
+      output: z.instanceof(Promise<void>)
+    })
+  }),
+  state: z.object({
+    current: pillViewSchema.optional(),
+    ready: z.instanceof(Promise<PillView>)
+  })
+});
+
 // Kept through dev hot swaps: losing it leaves the window reading the empty view, hidden
 const live = keptAcrossSwaps({
   name: "lib/view",
+  schema: z.object({
+    current: connectionSchema.optional(),
+    isValid: z.boolean()
+  }),
   create: () => new ViewConnection()
 });
 

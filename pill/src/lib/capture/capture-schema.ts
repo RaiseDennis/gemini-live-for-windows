@@ -1,4 +1,5 @@
 import { z } from "@gemini-live/protocol/zod";
+import { VOID_METHOD_SCHEMA } from "@gemini-live/protocol/zod-guard";
 
 const CaptureLimit = {
   MIN_FRAMES_PER_SECOND: 1,
@@ -37,33 +38,65 @@ export type CaptureConfig = z.infer<typeof captureConfigSchema>;
 export type CaptureTarget = z.infer<typeof captureTargetSchema>;
 export type PreviewSize = z.infer<typeof previewSizeSchema>;
 
-export interface PreviewFrame {
-  readonly width: number;
-  readonly height: number;
-  readonly pixels: Uint8Array;
-}
+const previewFrameSchema = z
+  .object({
+    width: z.number(),
+    height: z.number(),
+    pixels: z.instanceof(Uint8Array)
+  })
+  .readonly();
+export type PreviewFrame = z.infer<typeof previewFrameSchema>;
 
-export interface CaptureSource {
-  readNextFrame(): PreviewFrame | undefined;
-  close(): void;
-}
+const captureSourceSchema = z.object({
+  readNextFrame: z.function({
+    input: [],
+    output: previewFrameSchema.optional()
+  }),
+  close: VOID_METHOD_SCHEMA
+});
+export type CaptureSource = z.infer<typeof captureSourceSchema>;
 
-export interface CaptureBridge {
-  openSource(config: CaptureConfig): CaptureSource;
-}
+const captureBridgeSchema = z.object({
+  openSource: z.function({
+    input: [captureConfigSchema],
+    output: captureSourceSchema
+  })
+});
+export type CaptureBridge = z.infer<typeof captureBridgeSchema>;
 
-export interface PreviewDisplay {
-  readonly id: string;
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+const previewDisplaySchema = z
+  .object({
+    id: z.string(),
+    x: z.number(),
+    y: z.number(),
+    width: z.number(),
+    height: z.number()
+  })
+  .readonly();
+export type PreviewDisplay = z.infer<typeof previewDisplaySchema>;
 
-export interface PreviewSource {
-  captureIdOf(display: PreviewDisplay): string | undefined;
-  bridge: CaptureBridge;
-}
+/** A preview source's shape. Check a live one with a guard, never parse it: a copy loses its state. */
+export const previewSourceSchema = z.object({
+  captureIdOf: z.function({
+    input: [previewDisplaySchema],
+    output: z.string().optional()
+  }),
+  bridge: captureBridgeSchema
+});
+export type PreviewSource = z.infer<typeof previewSourceSchema>;
+
+/** A capture manager's shape. Check a live one with a guard, never parse it: a copy loses its feeds. */
+export const captureManagerSchema = z.object({
+  setOpen: z.function({
+    input: [z.boolean()],
+    output: z.void()
+  }),
+  setDisplays: z.function({
+    input: [captureTargetsSchema.readonly()],
+    output: z.void()
+  }),
+  stop: VOID_METHOD_SCHEMA
+});
 
 interface RepeatOptions {
   intervalMilliseconds: number;

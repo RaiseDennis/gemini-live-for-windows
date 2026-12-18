@@ -44,8 +44,16 @@ const monitorFromPoint = DynWin32Unsafe.bind({
 
 const isNativeWrapper = createGuard(
   z.function({
-    input: [z.unknown()],
-    output: z.unknown()
+    input: [z.instanceof(DynWinRtValue)],
+    // A GraphicsCaptureItem, whose private constructor zod cannot take: its members, and the result is
+    // still checked with instanceof below
+    output: z.object({
+      displayName: z.string(),
+      size: z.object({
+        width: z.int(),
+        height: z.int()
+      })
+    })
   })
 );
 

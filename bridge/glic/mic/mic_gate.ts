@@ -2,16 +2,26 @@
 // which Glic answers with "Your audio couldn't be heard"; this routes the microphone through a gain
 // gate instead and mixes in a faint comfort noise, so a muted mic still sounds like a quiet room.
 // Ported from interview-prep's mic mixer (apps/gemini-live/src/lib/mic-mixer.ts).
+import { z } from "@gemini-live/protocol/zod";
 
 const COMFORT_NOISE_LEVEL = 0.001;
 const GATE_RAMP_SECONDS = 0.01;
 // A hidden page may not be allowed to run audio; past this, keep the raw microphone instead.
 const RESUME_TIMEOUT_MS = 1000;
 
-export interface MicGate {
-  stream: MediaStream;
-  setOpen(open: boolean): void;
-}
+/**
+ * A gate's shape, for checking one an earlier bridge made. Use it in a guard only: parsing wraps
+ * `setOpen`, which would cut it off from the gain node it drives.
+ */
+export const micGateSchema = z.looseObject({
+  stream: z.instanceof(MediaStream),
+  setOpen: z.function({
+    input: [z.boolean()],
+    output: z.void()
+  })
+});
+
+export type MicGate = z.infer<typeof micGateSchema>;
 
 /** One second of faint white noise, looped. */
 function comfortNoise(context: AudioContext) {

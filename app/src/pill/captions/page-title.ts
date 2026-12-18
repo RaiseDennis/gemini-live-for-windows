@@ -1,3 +1,4 @@
+import { jsonValueSchema } from "@gemini-live/protocol/json";
 import { z } from "@gemini-live/protocol/zod";
 
 // A web page's own title, read from the page itself, for links Gemini mentions as a bare URL. The
@@ -114,7 +115,7 @@ const optionalText = z.string().optional().catch(undefined);
 const structuredDataSchema = z.object({
   headline: optionalText,
   name: optionalText,
-  "@graph": z.unknown().optional()
+  "@graph": jsonValueSchema.optional()
 });
 
 // Structured data's headline (an article's) anywhere in it, @graph lists included; failing that,

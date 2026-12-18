@@ -3,15 +3,14 @@
 import { z } from "@gemini-live/protocol/zod";
 
 import type { Microphone } from "@/glic/glic_protocol";
-import { withMethods } from "@/shared/handover";
 import type { Installation } from "@/shared/installation";
 
-import { gateMicrophone, type MicGate } from "./mic_gate";
+import { gateMicrophone, type MicGate, micGateSchema } from "./mic_gate";
 import { isVirtualInput } from "./virtual_inputs";
 
 /** What the mic hands a newer bridge: the gates on the captures Glic holds, the mute and the pick. */
 export const micHandoverSchema = z.object({
-  gates: z.array(withMethods<MicGate>(["setOpen"])),
+  gates: z.array(micGateSchema),
   isMuted: z.boolean(),
   micId: z.string().nullable()
 });

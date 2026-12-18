@@ -1,3 +1,4 @@
+import { z } from "@gemini-live/protocol/zod";
 import { untrack } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { control } from "winui-svelte";
@@ -55,6 +56,11 @@ function isSamePlace({ first, second }: { first: Place; second: Place }) {
 // made from them, and the tracked parts register only once.
 const { places, measurers, elements } = keptAcrossSwaps({
   name: "ui/window/places",
+  schema: z.object({
+    places: z.instanceof(Map<PillPart, Place>),
+    measurers: z.instanceof(Set<() => void>),
+    elements: z.instanceof(Map<PillPart, MeasuredElement>)
+  }),
   create: () => ({
     places: new SvelteMap<PillPart, Place>(),
     measurers: new SvelteSet<() => void>(),

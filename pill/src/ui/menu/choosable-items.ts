@@ -1,26 +1,42 @@
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard, VOID_METHOD_SCHEMA } from "@gemini-live/protocol/zod-guard";
 
-const isItemList = createGuard(
-  z.looseObject({
-    size: z.number(),
-    getAt: z.function({
-      input: [z.int()],
-      output: z.unknown()
-    })
-  })
-);
+const onClickSchema = z.function({
+  input: [VOID_METHOD_SCHEMA],
+  output: VOID_METHOD_SCHEMA
+});
 
-const clickableSchema = z.looseObject({
-  onClick: z.function({
-    input: [VOID_METHOD_SCHEMA],
-    output: VOID_METHOD_SCHEMA
+const clickableSchema = z.looseObject({ onClick: onClickSchema });
+
+// A menu's item: it may be chosen, open a sub-menu of its own, or neither (a separator)
+interface MenuItem {
+  onClick?: z.infer<typeof onClickSchema> | undefined;
+  items?: ItemList | undefined;
+}
+
+interface ItemList {
+  size: number;
+  getAt(index: number): MenuItem;
+}
+
+const itemListSchema: z.ZodType<ItemList> = z.looseObject({
+  size: z.number(),
+  getAt: z.function({
+    input: [z.int()],
+    output: z.looseObject({
+      onClick: onClickSchema.optional(),
+      get items() {
+        return itemListSchema.optional();
+      }
+    })
   })
 });
 
+const isItemList = createGuard(itemListSchema);
+
 const isClickable = createGuard(clickableSchema);
 
-const isSubMenu = createGuard(z.looseObject({ items: z.unknown() }));
+const isSubMenu = createGuard(z.looseObject({ items: itemListSchema }));
 
 // Every item that can be chosen, sub-menus' included
 export function choosableItemsOf(root: unknown) {

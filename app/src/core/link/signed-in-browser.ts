@@ -2,6 +2,7 @@ import fileSystem from "node:fs/promises";
 import operatingSystem from "node:os";
 import path from "node:path";
 
+import { jsonObjectSchema } from "@gemini-live/protocol/json";
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard } from "@gemini-live/protocol/zod-guard";
 
@@ -26,7 +27,7 @@ const isLocalState = createGuard(
   z.looseObject({
     profile: z.looseObject({
       last_used: z.string().optional(),
-      info_cache: z.record(z.string(), z.unknown()).optional()
+      info_cache: z.record(z.string(), jsonObjectSchema).optional()
     })
   })
 );
