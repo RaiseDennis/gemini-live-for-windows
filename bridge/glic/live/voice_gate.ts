@@ -4,7 +4,9 @@
 // session, its microphone and its captions carry on untouched.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 /** Gain levels of the gate. */
 const Level = {
@@ -18,13 +20,20 @@ const FADE_SECONDS = 0.015;
 /** The longest the voice stays hushed should the app never restore it (gone, or the message lost). */
 const MAX_HUSH_MS = 20_000;
 
-/** What the gate hands a newer bridge: the gain in front of each context's speakers, and the hush. */
-export const voiceHandoverSchema = z.object({
-  gains: z.instanceof(WeakMap<BaseAudioContext, GainNode>),
-  made: z.instanceof(Set<WeakRef<GainNode>>),
-  isHushed: z.boolean()
+/** The gate's part, kept across a hot swap: the gain in front of each context's speakers, and the hush. */
+const voicePart = guardedPart({
+  schema: z.object({
+    gains: z.instanceof(WeakMap<BaseAudioContext, GainNode>),
+    // A WeakMap cannot be walked, so the gains made are also kept here, weakly, to hush them all
+    made: z.instanceof(Set<WeakRef<GainNode>>),
+    isHushed: z.boolean()
+  }),
+  create: () => ({
+    gains: new WeakMap<BaseAudioContext, GainNode>(),
+    made: new Set<WeakRef<GainNode>>(),
+    isHushed: false
+  })
 });
-type VoiceHandover = z.infer<typeof voiceHandoverSchema>;
 
 type ConnectRest = [output?: number, input?: number];
 
@@ -35,17 +44,9 @@ interface PatchableNode {
 }
 
 /** Routes every connection to a context's speakers through a gain the app can shut. */
-export function gateVoice({
-  installation,
-  handover
-}: {
-  installation: Installation;
-  handover: VoiceHandover | undefined;
-}) {
-  const gains = handover?.gains ?? new WeakMap<BaseAudioContext, GainNode>();
-  // A WeakMap cannot be walked, so the gains made are also kept here, weakly, to hush them all
-  const made = handover?.made ?? new Set<WeakRef<GainNode>>();
-  const state = { isHushed: handover?.isHushed ?? false };
+export function gateVoice({ installation, part }: { installation: Installation; part: TakePart }) {
+  const state = part(GlicPart.VOICE, voicePart);
+  const { gains, made } = state;
   let reopenTimer: ReturnType<typeof setTimeout> | undefined;
 
   const nodePrototype: PatchableNode = AudioNode.prototype;
@@ -119,12 +120,5 @@ export function gateVoice({
 
   installation.onDispose(() => clearTimeout(reopenTimer));
 
-  return {
-    setHushed,
-    handOver: () => ({
-      gains,
-      made,
-      isHushed: state.isHushed
-    })
-  };
+  return { setHushed };
 }

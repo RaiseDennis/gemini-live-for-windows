@@ -3,7 +3,9 @@
 // message listener with a synthetic chrome://glic event (it needs a non-null source).
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 import { PANEL_STATE } from "./glic_api";
 import { notify } from "./observable";
@@ -31,20 +33,26 @@ interface BootEvents {
 }
 
 /**
- * What the bootstrap hands a newer bridge: whether Glic adopted the host, else its listeners so far.
- * Checked by a guard and used as it is: parsing would wrap each listener in a new function.
+ * The bootstrap's part, kept across a hot swap: whether Glic adopted the host, else its message
+ * listeners so far. Checked by its guard and used as it is: parsing would wrap each listener in a
+ * new function.
  */
-export const bootHandoverSchema = z.object({
-  isBooted: z.boolean(),
-  // Each an EventListener: called with the window's event, returns nothing
-  handlers: z.array(
-    z.function({
-      input: [z.instanceof(Event)],
-      output: z.void()
-    })
-  )
+const bootPart = guardedPart({
+  schema: z.object({
+    isBooted: z.boolean(),
+    // Each an EventListener: called with the window's event, returns nothing
+    handlers: z.array(
+      z.function({
+        input: [z.instanceof(Event)],
+        output: z.void()
+      })
+    )
+  }),
+  create: () => ({
+    isBooted: false,
+    handlers: []
+  })
 });
-type BootHandover = z.infer<typeof bootHandoverSchema>;
 
 /** Records the message listeners Glic adds to the window, the ones the bootstrap replays. */
 function collectMessageHandlers({ installation, handlers }: { installation: Installation; handlers: EventListener[] }) {
@@ -74,22 +82,21 @@ export function installBootstrap({
   installation,
   host,
   events,
-  handover
+  part
 }: {
   installation: Installation;
   host: object;
   events: BootEvents;
-  handover: BootHandover | undefined;
+  part: TakePart;
 }) {
-  let isBooted = handover?.isBooted ?? false;
-  const bootstrapHandlers: EventListener[] = [...(handover?.handlers ?? [])];
+  const boot = part(GlicPart.BOOT, bootPart);
 
   const registry = {
     registerWebClient(webClient: WebClient) {
       return Promise.resolve()
         .then(() => webClient.initialize(host))
         .then(() => {
-          isBooted = true;
+          boot.isBooted = true;
           events.onBooted();
           setTimeout(() => {
             if (webClient.notifyPanelWillOpen) {
@@ -109,7 +116,7 @@ export function installBootstrap({
   });
   collectMessageHandlers({
     installation,
-    handlers: bootstrapHandlers
+    handlers: boot.handlers
   });
 
   const bootstrapEvent = new MessageEvent("message", {
@@ -122,11 +129,11 @@ export function installBootstrap({
   });
 
   function tryBootstrap() {
-    if (isBooted) {
+    if (boot.isBooted) {
       return;
     }
 
-    for (const handler of bootstrapHandlers) {
+    for (const handler of boot.handlers) {
       notify({
         subscriber: handler,
         value: bootstrapEvent
@@ -134,31 +141,25 @@ export function installBootstrap({
     }
   }
 
-  if (!isBooted) {
+  if (!boot.isBooted) {
     let bootTries = 0;
     const polling = installation.repeat({
       milliseconds: BOOT_POLL_MS,
       callback() {
         tryBootstrap();
-        const shouldRetryBoot = !isBooted && ++bootTries <= MAX_BOOT_TRIES;
+        const shouldRetryBoot = !boot.isBooted && ++bootTries <= MAX_BOOT_TRIES;
         if (shouldRetryBoot) {
           return;
         }
 
         polling.stop();
 
-        if (!isBooted) {
+        if (!boot.isBooted) {
           events.onFailed();
         }
       }
     });
   }
 
-  return {
-    tryBootstrap,
-    handOver: () => ({
-      isBooted,
-      handlers: bootstrapHandlers
-    })
-  };
+  return { tryBootstrap };
 }

@@ -2,87 +2,54 @@
 //
 // The desktop app runs the real Gemini web client in its own WebView2, signed in with THIS
 // browser's Google session. The browser stays the only owner of that session: Google rotates
-// its auth cookies here (e.g. __Secure-1PSIDTS), on its own pages or when this worker asks it to,
+// its auth cookies here (e.g. __Secure-1PSIDTS), on its own pages or when this extension asks it to,
 // and every rotation is pushed straight to the app over a loopback WebSocket. The app never rotates
 // the cookies itself, so the two can't invalidate each other.
+//
+// This service worker is only a shell: MV3 cannot replace a service worker's code without reloading
+// the extension, so the logic runs in the runner page (src/entrypoints/runner), where a dev run swaps
+// it live. The shell keeps that page open, forwards the events it listens to, makes the chrome.* calls
+// it cannot (an offscreen document has only chrome.runtime), and keeps the one event that must not be
+// missed while the runner starts.
 
-import { isGoogleCookie } from "@gemini-live/protocol/google-session";
+import { defineExtensionShell } from "winui-svelte/dev/extension/shell";
 
-import { recordInstall } from "@/lib/instance";
-import { announceClaim, ensureLinkConnected, pushSessionSoon } from "@/lib/link";
-import { nextRotationAt, rotateGoogleSession } from "@/lib/refresh";
-import { reloadIfUpdated } from "@/lib/self-update";
-
-// Wakes the suspendable MV3 worker so a link dropped while it slept (e.g. the app launched
-// later) reconnects within 30 seconds, Chrome's floor for a periodic alarm (since Chrome 120).
-const LINK_KEEPALIVE_MINUTES = 0.5;
-
-/** Every alarm this worker creates; onAlarm dispatches on the name. */
-enum AlarmName {
-  /** Periodic keepalive that reconnects a dropped link. */
-  LINK = "link",
-  /** The next rotation of the Google session, so it stays fresh with no Google page open. */
-  ROTATE = "rotate"
-}
-
-async function scheduleRotation() {
-  await browser.alarms.create(AlarmName.ROTATE, { when: await nextRotationAt() });
-}
-
-// The keepalive runs far more often than a rotation is due, so it only schedules one when none is
-// waiting: scheduling again would keep pushing it back
-async function scheduleMissingRotation() {
-  const scheduled = await browser.alarms.get(AlarmName.ROTATE);
-  if (!scheduled) {
-    await scheduleRotation();
-  }
-}
-
-async function rotateAndReschedule() {
-  await rotateGoogleSession();
-  await scheduleRotation();
-}
+import { ExposedCall, ForwardedEvent, RUNNER_PAGE } from "@/lib/shell/contract";
+import { isHostRelay } from "@/lib/shell/relay";
+import { StorageKey } from "@/lib/shell/storage-keys";
 
 // WXT discovers entrypoints by their default export, so this one file is exempt from the
 // named-exports rule.
 export default defineBackground(() => {
-  // Every worker start (install, browser launch, dev reload, idle wake) reconnects, and the
-  // link pushes the session the moment it opens.
-  ensureLinkConnected();
-  // The user dragging the folder onto this browser (again) claims the session for it: the app then
-  // retires the extension in every other browser
-  browser.runtime.onInstalled.addListener(async details => {
-    ensureLinkConnected();
-    const isClaim = await recordInstall(details);
-    if (isClaim) {
-      await announceClaim();
-    }
+  const shell = defineExtensionShell({
+    runnerPage: RUNNER_PAGE,
+    forward: Object.values(ForwardedEvent),
+    expose: Object.values(ExposedCall)
   });
-  browser.runtime.onStartup.addListener(() => ensureLinkConnected());
+  const runnerUrl = browser.runtime.getURL(`/${RUNNER_PAGE}`);
 
-  void browser.alarms.create(AlarmName.LINK, { periodInMinutes: LINK_KEEPALIVE_MINUTES });
-  browser.alarms.onAlarm.addListener(async alarm => {
-    if (alarm.name === AlarmName.ROTATE) {
-      await rotateAndReschedule();
-      return;
-    }
-
-    if (alarm.name !== AlarmName.LINK) {
-      return;
-    }
-
-    ensureLinkConnected();
-    // The keepalive also starts the rotation schedule, and restores it if it was ever lost
-    await scheduleMissingRotation();
-    // A failed read is a copy still being written; the next alarm reads it again
-    await reloadIfUpdated().catch(() => undefined);
+  // The user dragging the folder onto this browser (again) claims the session for it. A forwarded
+  // event can arrive before the runner's modules listen, so this one is stored for the runner to take
+  // (src/lib/session/instance.ts)
+  browser.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+    await browser.storage.local.set({
+      [StorageKey.PENDING_INSTALL]: {
+        reason,
+        previousVersion
+      }
+    });
   });
 
-  browser.cookies.onChanged.addListener(({ cookie }) => {
-    if (!isGoogleCookie(cookie)) {
-      return;
+  // The runner hands over a message the app sent over the link (a dev swap); only the shell can run it
+  browser.runtime.onMessage.addListener((message: unknown, sender, sendResponse: (response: unknown) => void) => {
+    const isRunnerRelay = sender.url === runnerUrl && isHostRelay(message);
+    if (!isRunnerRelay) {
+      return undefined;
     }
 
-    pushSessionSoon();
+    shell.handleHostMessage(message.message).then(sendResponse, (error: unknown) => {
+      sendResponse({ error: error instanceof Error ? error.message : String(error) });
+    });
+    return true;
   });
 });

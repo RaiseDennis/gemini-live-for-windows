@@ -77,7 +77,6 @@ function connectExtension({ port, cookies }: { port: number; cookies: BrowserCoo
     tokens,
     refreshes: 0,
     pings: 0,
-    updateChecks: 0,
     retires: 0
   };
   const messenger = defineMessaging<LinkProtocolMap>(
@@ -101,9 +100,6 @@ function connectExtension({ port, cookies }: { port: number; cookies: BrowserCoo
   });
   messenger.onMessage(LinkMessage.PING, () => {
     seen.pings += 1;
-  });
-  messenger.onMessage(LinkMessage.CHECK_UPDATE, () => {
-    seen.updateChecks += 1;
   });
   messenger.onMessage(LinkMessage.RETIRE, () => {
     seen.retires += 1;
@@ -240,19 +236,6 @@ describe("session link", () => {
     edge.socket.close();
     await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     assert.deepEqual(changes, [true, true, false]);
-  });
-
-  test("tells the connected extension to check for a new build", async () => {
-    const { link, port } = await startLink();
-    const connected = new Promise<void>(resolve => link.source.onConnected(resolve));
-    const extension = connectExtension({
-      port,
-      cookies: []
-    });
-    await connected;
-    link.requestExtensionUpdate();
-    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
-    assert.equal(extension.seen.updateChecks, 1);
   });
 
   test("takes no cookies while two browsers have the extension, then those of the one left", async () => {

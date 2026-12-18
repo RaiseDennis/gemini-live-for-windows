@@ -1,4 +1,5 @@
 import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { PageScriptName } from "@gemini-live/protocol/page-scripts";
 
 // The part of a live WebView2 (a CoreWebView2 in its own window) the generic host uses, as plain
 // shapes. winui-web-view.ts implements it over the generated bindings; the tests implement it with
@@ -15,6 +16,12 @@ export const PermissionKind = {
   CAMERA: "camera",
   OTHER: "other"
 } as const;
+
+// A page's bridge: the page script it declares itself as, and the built script a bundle ships
+export interface PageScript {
+  readonly name: PageScriptName;
+  readonly code: string;
+}
 
 interface CallDevToolsRequest {
   method: string;
@@ -45,10 +52,10 @@ export interface WebViewCore {
   onProcessFailed(listener: (kind: ProcessFailureKind) => void): void;
   onPermission(decide: (kind: PermissionKind) => PermissionDecision): void;
   onNavigation(isAllowed: (uri: string) => boolean): void;
-  // Sets the script every new document runs at its start, replacing the one set before
-  injectScript(code: string): Promise<void>;
-  // Runs a script in the document loaded now; its last expression's value, as JSON
-  runScript(code: string): Promise<string>;
+  // Runs the page's bridge in every document the control loads and in the one it shows now. A dev
+  // run swaps each rebuild of it into the live page instead, keeping its state (winui-svelte's
+  // attachPageScript); attaching again replaces the one attached before
+  attachPageScript(script: PageScript): Promise<void>;
   // Answers every request matching the filter with an empty 204 while shouldBlock allows it
   blockRequests(options: BlockRequestsOptions): void;
   setCookies(cookies: readonly BrowserCookie[]): void;

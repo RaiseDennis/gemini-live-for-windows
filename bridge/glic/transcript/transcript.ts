@@ -2,7 +2,9 @@
 // Glic's captions (captions.ts). Each relays an utterance's current full text keyed by its index.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import { Direction, type TranscriptLine } from "@/glic/glic_protocol";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 import { collapseWhitespace } from "@/shared/text";
 
 export const utteranceSchema = z.object({
@@ -11,27 +13,21 @@ export const utteranceSchema = z.object({
 });
 export type Utterance = z.infer<typeof utteranceSchema>;
 
-/** What the relay hands a newer bridge: what it last sent per index. */
-export const relayHandoverSchema = z.array(z.string().optional());
-type RelayHandover = z.infer<typeof relayHandoverSchema>;
+/** The relay's part, kept across a hot swap: the last text relayed per index, to send only changes. */
+const relayedPart = guardedPart({
+  schema: z.array(z.string().optional()),
+  create: () => []
+});
 
 interface TranscriptRelay {
   /** Sends the utterance at `index` unless it is empty or unchanged since it was last sent. */
   relay(index: number, utterance: Utterance): void;
   /** Forgets what was sent; indices restart at 0. */
   reset(): void;
-  handOver(): RelayHandover;
 }
 
-export function transcriptRelay({
-  send,
-  handover
-}: {
-  send: (line: TranscriptLine) => void;
-  handover: RelayHandover | undefined;
-}) {
-  /** Last text relayed per index, to send only changes. */
-  let relayed: RelayHandover = handover ?? [];
+export function transcriptRelay({ send, part }: { send: (line: TranscriptLine) => void; part: TakePart }) {
+  const relayed = part(GlicPart.TRANSCRIPT, relayedPart);
   return {
     relay(index, { direction, text }) {
       const trimmed = collapseWhitespace(text);
@@ -48,8 +44,8 @@ export function transcriptRelay({
       });
     },
     reset() {
-      relayed = [];
-    },
-    handOver: () => relayed
+      // Emptied in place: the array is the part the next version adopts
+      relayed.length = 0;
+    }
   } satisfies TranscriptRelay;
 }

@@ -3,6 +3,7 @@ import { z } from "@gemini-live/protocol/zod";
 import { createGuard } from "@gemini-live/protocol/zod-guard";
 
 import type {
+  PageScript,
   PermissionDecision,
   PermissionKind,
   ProcessFailureKind,
@@ -21,10 +22,8 @@ const requestSchema = z.object({
 interface Recorded {
   navigations: string[];
   posted: unknown[];
-  // The document-start scripts set, oldest first
-  scripts: string[];
-  // The scripts run in the loaded document, oldest first
-  ran: string[];
+  // The page scripts attached, oldest first
+  pageScripts: PageScript[];
   blocked: string[];
   cookies: BrowserCookie[][];
   devTools: {
@@ -32,8 +31,6 @@ interface Recorded {
     params: object;
   }[];
   answers: Map<string, unknown>;
-  // What a script run in the document returns, as JSON, by its code ("null" by default)
-  scriptResults: Map<string, string>;
 }
 
 interface Hooks {
@@ -54,7 +51,7 @@ function createFakeCore({
   hooks: Hooks;
   fromPage: (envelope: object) => void;
 }) {
-  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers, scriptResults } = recorded;
+  const { navigations, posted, pageScripts, blocked, cookies, devTools, answers } = recorded;
   return {
     get source() {
       return hooks.source;
@@ -95,12 +92,8 @@ function createFakeCore({
     onNavigation(isAllowed) {
       hooks.navigationFilter = isAllowed;
     },
-    async injectScript(code) {
-      scripts.push(code);
-    },
-    async runScript(code) {
-      ran.push(code);
-      return scriptResults.get(code) ?? "null";
+    async attachPageScript(script) {
+      pageScripts.push(script);
     },
     blockRequests({ filter }) {
       blocked.push(filter);
@@ -126,15 +119,13 @@ function createFakeWebView() {
   const recorded: Recorded = {
     navigations: [],
     posted: [],
-    scripts: [],
-    ran: [],
+    pageScripts: [],
     blocked: [],
     cookies: [],
     devTools: [],
-    answers: new Map<string, unknown>(),
-    scriptResults: new Map<string, string>()
+    answers: new Map<string, unknown>()
   };
-  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers, scriptResults } = recorded;
+  const { navigations, posted, pageScripts, blocked, cookies, devTools, answers } = recorded;
 
   // The page speaks: one envelope, as WebMessageReceived delivers it
   function fromPage(envelope: object) {
@@ -151,13 +142,11 @@ function createFakeWebView() {
     core,
     navigations,
     posted,
-    scripts,
-    ran,
+    pageScripts,
     blocked,
     cookies,
     devTools,
     answers,
-    scriptResults,
     fromPage,
     get reloads() {
       return hooks.reloads;

@@ -20,7 +20,13 @@ export const LinkMessage = {
   RETIRE: "retire",
   // App to extension: the text the active tab of the browser's last focused window shows now; the
   // answer is an ActiveTabText, or null when the tab cannot be read (a browser page, the store)
-  PAGE_TEXT: "pageText"
+  PAGE_TEXT: "pageText",
+  // App to extension, in a dev run: take these rebuilt files live with no reload (winui-svelte's swap
+  // message, which the extension hands its service worker's shell); the answer is what the swap did
+  DEV_SWAP: "devSwap",
+  // App to extension, in a dev run: reload now, for a change Chrome takes only when the extension
+  // loads (its manifest, its service worker)
+  DEV_RELOAD: "devReload"
 } as const;
 export type LinkMessage = (typeof LinkMessage)[keyof typeof LinkMessage];
 
@@ -69,6 +75,14 @@ export type LinkInfo = z.infer<typeof linkInfoSchema>;
 export const activeTabTextSchema = pageTextSchema.extend({ isFocused: z.boolean() });
 export type ActiveTabText = z.infer<typeof activeTabTextSchema>;
 
+// winui-svelte's swap message as it crosses the link: the files a dev build changed, relative to the
+// extension's folder; the extension's shell checks the type itself
+export const devSwapRequestSchema = z.object({
+  type: z.string(),
+  files: z.array(z.string())
+});
+export type DevSwapRequest = z.infer<typeof devSwapRequestSchema>;
+
 export interface LinkProtocolMap {
   [LinkMessage.HELLO](token: string): void;
   [LinkMessage.QUERY](): unknown;
@@ -79,6 +93,8 @@ export interface LinkProtocolMap {
   [LinkMessage.INSTANCE](instance: ExtensionInstance): InstanceVerdict;
   [LinkMessage.RETIRE](): void;
   [LinkMessage.PAGE_TEXT](): ActiveTabText | null;
+  [LinkMessage.DEV_SWAP](request: DevSwapRequest): unknown;
+  [LinkMessage.DEV_RELOAD](): void;
 }
 
 export interface NativeProtocolMap {

@@ -2,26 +2,26 @@
 // cut into the server messages they carry. Frame layout: docs/live-transcript-wire.md.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 /** The Live channel; its long-poll GETs are the downlink (POSTs carry the mic up). */
 const LIVE_CHANNEL_PATH = "/v1/processSession";
 const XHR_DONE = 4;
 
 /** A downlink being followed: the request, and how far into its text it has been read. */
-interface Downlink {
-  xhr: XMLHttpRequest;
-  offset: number;
-}
+const downlinkSchema = z.object({
+  xhr: z.lazy(() => z.instanceof(XMLHttpRequest)),
+  offset: z.number().int().nonnegative()
+});
+type Downlink = z.infer<typeof downlinkSchema>;
 
-/** What the tap hands a newer bridge: the downlinks still streaming, so it reads on from there. */
-export const downlinkHandoverSchema = z.array(
-  z.object({
-    xhr: z.lazy(() => z.instanceof(XMLHttpRequest)),
-    offset: z.number().int().nonnegative()
-  })
-);
-type DownlinkHandover = z.infer<typeof downlinkHandoverSchema>;
+/** The tap's part, kept across a hot swap: the downlinks still streaming, so it reads on from there. */
+const downlinksPart = guardedPart({
+  schema: z.set(downlinkSchema),
+  create: () => new Set<Downlink>()
+});
 
 /**
  * One WebChannel chunk: [[arrayId, payload], ...], where a content payload is [[null, MSG], ...]
@@ -57,20 +57,20 @@ function serverMessagesIn(chunk: string) {
 }
 
 /**
- * Follows every Live downlink Glic opens, and those `handover` names, and hands `onServerMessage`
- * each server message, MSG, as its chunk completes.
+ * Follows every Live downlink Glic opens, and those an earlier version was following, and hands
+ * `onServerMessage` each server message, MSG, as its chunk completes.
  */
 export function tapLiveDownlinks({
   installation,
   onServerMessage,
-  handover
+  part
 }: {
   installation: Installation;
   onServerMessage: (msg: unknown) => void;
-  handover: DownlinkHandover | undefined;
+  part: TakePart;
 }) {
   /** The downlinks still streaming. */
-  const streaming = new Set<Downlink>();
+  const streaming = part(GlicPart.DOWNLINKS, downlinksPart);
 
   /** Parses one completed chunk; a frame we misread costs a caption, never Glic's own processing. */
   function readChunk(chunk: string) {
@@ -120,23 +120,19 @@ export function tapLiveDownlinks({
     }
   }
 
-  /** Follows a downlink XHR as it streams, from `offset` on (a handed-over one is read up to there). */
-  function follow({ xhr, offset }: Downlink) {
-    const downlink = {
-      xhr,
-      offset
-    };
-    streaming.add(downlink);
+  /** Reads a downlink as it streams, from its `offset` on (one an earlier version followed is read up to there). */
+  function follow(downlink: Downlink) {
     for (const type of ["progress", "readystatechange"]) {
       installation.listen<Event>({
-        target: xhr,
+        target: downlink.xhr,
         type,
         listener: () => read(downlink)
       });
     }
   }
 
-  for (const downlink of handover ?? []) {
+  // The earlier version's listeners went with it; the downlinks it followed stream on
+  for (const downlink of streaming) {
     follow(downlink);
   }
 
@@ -175,10 +171,12 @@ export function tapLiveDownlinks({
       key: "send",
       value(this: XMLHttpRequest, ...args: SendArguments) {
         if (downlinks.has(this)) {
-          follow({
+          const downlink = {
             xhr: this,
             offset: 0
-          });
+          };
+          streaming.add(downlink);
+          follow(downlink);
         }
 
         xhrSend.apply(this, args);
@@ -187,12 +185,4 @@ export function tapLiveDownlinks({
   } catch {
     // Frozen XHR: the caption scrape still runs.
   }
-
-  return {
-    handOver: () =>
-      [...streaming].map(({ xhr, offset }) => ({
-        xhr,
-        offset
-      }))
-  };
 }

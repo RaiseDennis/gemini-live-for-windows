@@ -99,7 +99,6 @@ export function createGlicHost({
     hushVoice: commands.sendHushed,
     // Who runs the tools the model calls
     handleTools: (runner: ToolRunner) => tools.handle(runner),
-    swapBridge: webHost.swapBridge,
     get isActive() {
       return state.isActive;
     }

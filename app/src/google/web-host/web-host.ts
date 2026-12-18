@@ -4,10 +4,9 @@ import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
 import type { Logger } from "@/google/ports.ts";
 import { toError } from "@/lib/error-message.ts";
 
-import { swapBridge } from "./bridge-swap.ts";
 import { CrashVerdict, createCrashGuard } from "./guards/crash-guard.ts";
 import { createSwitchableTransport } from "./transports.ts";
-import type { PermissionDecision, PermissionKind, WebViewCore, WebViewFactory } from "./web-view-port.ts";
+import type { PageScript, PermissionDecision, PermissionKind, WebViewCore, WebViewFactory } from "./web-view-port.ts";
 import { ProcessFailureKind } from "./web-view-port.ts";
 
 const MAX_CRASH_STREAK = 3;
@@ -29,7 +28,8 @@ export interface WebHostOptions {
   // For the log lines
   readonly name: string;
   readonly factory: WebViewFactory;
-  readonly bridgeScript: string;
+  // The page's bridge, attached to every control the host builds
+  readonly pageScript: PageScript;
   // A message sent while the page navigates is lost, so every send times out
   readonly messageTimeoutMs: number;
   readonly isDebugging: boolean;
@@ -53,8 +53,6 @@ export interface WebHostOptions {
 interface CoreHolder {
   core: WebViewCore | undefined;
   building: Promise<void> | undefined;
-  // The bridge every new control gets: the one built in, until a dev rebuild swaps in another
-  bridgeScript: string;
 }
 
 type SwitchableChannel = ReturnType<typeof createSwitchableTransport>;
@@ -92,7 +90,7 @@ async function buildCore({
       shouldBlock: options.shouldBlockRotation
     })
   });
-  await next.injectScript(holder.bridgeScript);
+  await next.attachPageScript(options.pageScript);
   holder.core = next;
   options.onCoreReady(next);
 }
@@ -167,8 +165,7 @@ export function createWebHost<TProtocolMap extends ProtocolMap>(options: WebHost
   });
   const holder: CoreHolder = {
     core: undefined,
-    building: undefined,
-    bridgeScript: options.bridgeScript
+    building: undefined
   };
 
   // Brings the engine up if it isn't: at warm-up, or when a use finds it down after a crash that
@@ -202,15 +199,6 @@ export function createWebHost<TProtocolMap extends ProtocolMap>(options: WebHost
   return {
     messenger,
     ensureCore,
-    // Dev: a rebuilt bridge, swapped into the page loaded now (bridge-swap.ts)
-    swapBridge: (code: string) =>
-      swapBridge({
-        slot: holder,
-        core: holder.core,
-        code,
-        name: options.name,
-        log: options.log
-      }),
     get core() {
       return holder.core;
     }

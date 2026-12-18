@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { BrowserCookie } from "@gemini-live/protocol/link";
+import { attachPageScript, type PageScriptHandle } from "winui-svelte/dev/runtime";
 import type { AppWindow } from "winui-svelte/window";
 
 import { log as debugLog } from "@/core/log/log.ts";
@@ -153,17 +154,24 @@ function bindEvents({ core, bindings }: { core: Core; bindings: Bindings }) {
   } satisfies Pick<WebViewCore, "onMessage" | "onProcessFailed" | "onPermission" | "onNavigation">;
 }
 
+// The page script attached to the factory's current control, closed when the control is replaced
+interface AttachedScript {
+  handle: PageScriptHandle | undefined;
+}
+
 function bindActions({
   control,
   core,
   environment,
   bindings,
+  attached,
   log
 }: {
   control: InstanceType<Bindings["webViewClass"]>;
   core: Core;
   environment: Environment;
   bindings: Bindings;
+  attached: AttachedScript;
   log: Logger;
 }) {
   const setCookie = createCookieWriter({
@@ -172,22 +180,19 @@ function bindActions({
     log
   });
 
-  // The document-start script set last, removed when another replaces it
-  const injected: { id: string | undefined } = { id: undefined };
-
   return {
     navigate: url => core.navigate(url),
     reload: () => core.reload(),
     postMessage: json => core.postWebMessageAsJson(json),
-    async injectScript(code) {
-      const id = await core.addScriptToExecuteOnDocumentCreatedAsync(code);
-      if (injected.id !== undefined) {
-        core.removeScriptToExecuteOnDocumentCreated(injected.id);
-      }
-
-      injected.id = id;
+    async attachPageScript({ name, code }) {
+      attached.handle?.close();
+      attached.handle = await attachPageScript({
+        webView: control,
+        name,
+        code,
+        log: line => log.write(line)
+      });
     },
-    runScript: code => core.executeScriptAsync(code),
     blockRequests({ filter, shouldBlock }) {
       core.addWebResourceRequestedFilter(filter, bindings.resourceContext.All);
       core.onWebResourceRequested((_sender, args) => {
@@ -306,9 +311,13 @@ function openParkedWindow({
 export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log: Logger }) {
   let previous: AppWindow<object> | undefined;
   const replacing: Replacing = { isActive: false };
+  const attached: AttachedScript = { handle: undefined };
 
   async function create({ isDebugging }: WebViewOptions) {
     const bindings = await loadBindings();
+    // A dead control's page script must not be swapped on a later rebuild
+    attached.handle?.close();
+    attached.handle = undefined;
     // A browser-process crash leaves the old control permanently invalid; drop its window
     closeWindow({
       window: previous,
@@ -353,6 +362,7 @@ export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log
         core,
         environment,
         bindings,
+        attached,
         log
       })
     };

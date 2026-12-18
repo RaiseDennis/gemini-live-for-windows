@@ -4,9 +4,10 @@ import path from "node:path";
 
 import { report } from "#dev/report.ts";
 
-// The builds `bun run dev` keeps current for the installed app, which swaps each one in live
-// (app/src/wiring/dev/dev-swaps.ts): the page bridges, rebuilt by esbuild's own watcher, and the
-// browser extension, rebuilt with `wxt build` whenever one of its source files is saved
+// The builds `bun run dev` keeps current for the installed app, which swaps each one in live: the page
+// bridges (page scripts in app/winui.config.ts), rebuilt by esbuild's own watcher, and the browser
+// extension (app/src/wiring/dev/dev-extension.ts), rebuilt with its dev build whenever one of its
+// source files is saved (it hands over only finished builds: extension/scripts/mirror-build.ts)
 const BRIDGE_BUILD_SCRIPT = path.join("bridge", "build.mjs");
 const EXTENSION_FOLDER = "extension";
 const EXTENSION_SOURCES = path.join(EXTENSION_FOLDER, "src");
@@ -29,7 +30,7 @@ function createExtensionBuilder(repoRoot: string) {
       return;
     }
 
-    const child = spawn("bun", ["run", "build"], {
+    const child = spawn("bun", ["run", "build:dev"], {
       cwd: path.join(repoRoot, EXTENSION_FOLDER),
       stdio: "ignore"
     });

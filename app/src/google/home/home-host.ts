@@ -1,3 +1,5 @@
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+
 import type { Logger } from "@/google/ports.ts";
 import type { HomeProtocolMap } from "@/google/protocols/home.ts";
 import type { SessionStore } from "@/google/session/cookies.ts";
@@ -65,7 +67,10 @@ export function createHomeHost({
   const webHost = createWebHost<HomeProtocolMap>({
     name: "home",
     factory,
-    bridgeScript,
+    pageScript: {
+      name: PageScriptName.HOME,
+      code: bridgeScript
+    },
     messageTimeoutMs: MESSAGE_TIMEOUT_MS,
     isDebugging,
     isNavigationAllowed: isGoogleNavigation,
@@ -92,7 +97,6 @@ export function createHomeHost({
 
   return {
     warmUp: () => webHost.ensureCore(),
-    swapBridge: webHost.swapBridge,
     async setLights(isOn: boolean) {
       await ensureHome({
         webHost,

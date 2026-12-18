@@ -6,10 +6,10 @@ import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 
 // Where `bun run dev` keeps the page bridges and the extension built from the repo: bridge/build.mjs
 // --watch and the extension's `wxt build` (pill/dev/attach/dev-builds.ts) write here
-const BRIDGES_BUILD = path.join("bridge", "dist");
-const EXTENSION_BUILD = path.join("extension", ".output", "chrome-mv3");
+export const BRIDGES_BUILD = path.join("bridge", "dist");
+export const EXTENSION_BUILD = path.join("extension", ".output", "chrome-mv3");
 
-export function devBuildFolders(repoRoot: string) {
+function devBuildFolders(repoRoot: string) {
   return {
     bridgesDirectory: path.join(repoRoot, BRIDGES_BUILD),
     extensionDirectory: path.join(repoRoot, EXTENSION_BUILD)

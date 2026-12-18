@@ -20,6 +20,7 @@
     "pill/dev/window/module-server-worker.ts",
     "pill/vite.config.ts",
     "pill/svelte.config.js",
+    "app/winui.config.ts",
     "app/src/main.ts",
     "app/src/window.ts",
     "app/src/host.ts",

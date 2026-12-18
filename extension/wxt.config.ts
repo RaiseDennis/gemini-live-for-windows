@@ -1,12 +1,18 @@
 import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { z } from "@gemini-live/protocol/zod";
 import { defineConfig } from "wxt";
+
+import { mirrorBuild } from "./scripts/mirror-build";
 
 const ICON_SIZE_SMALL = 16;
 const ICON_SIZE_MEDIUM = 48;
 const ICON_SIZE_LARGE = 128;
 const BUILD_ID_RADIX = 36;
+
+// `bun run build:dev`, which `bun run dev` runs on every save (pill/dev/attach/dev-builds.ts)
+const DEV_MODE = "development";
 
 const { version } = z
   .looseObject({ version: z.string() })
@@ -14,9 +20,13 @@ const { version } = z
 
 /**
  * The version, plus an id unique to this build: the running extension compares it with the one in
- * its folder (src/lib/self-update.ts), so every new build is noticed, a dev rebuild included.
+ * its folder (src/lib/session/self-update.ts), so every new build the app ships is noticed. A dev
+ * build keeps one name: a changed manifest makes the dev run reload the extension, and a dev build
+ * that changed only the logic is swapped in live with no reload.
  */
-const VERSION_NAME = `${version} build ${Date.now().toString(BUILD_ID_RADIX)}`;
+function versionName(mode: string) {
+  return mode === DEV_MODE ? `${version} dev` : `${version} build ${Date.now().toString(BUILD_ID_RADIX)}`;
+}
 
 // WXT loads its config from the default export.
 export default defineConfig({
@@ -24,9 +34,23 @@ export default defineConfig({
   webExt: {
     disabled: true
   },
-  manifest: {
+  hooks: {
+    // A dev build writes to chrome-mv3-dev (WXT's folder for the mode); the finished build is mirrored
+    // into chrome-mv3, the folder the app's dev run watches (scripts/mirror-build.ts)
+    async "build:done"(wxt) {
+      if (wxt.config.mode !== DEV_MODE) {
+        return;
+      }
+
+      await mirrorBuild({
+        from: wxt.config.outDir,
+        to: path.join(wxt.config.outBaseDir, `${wxt.config.browser}-mv${wxt.config.manifestVersion}`)
+      });
+    }
+  },
+  manifest: ({ mode }) => ({
     version,
-    version_name: VERSION_NAME,
+    version_name: versionName(mode),
     name: "Gemini Live for Windows - Google session",
     description:
       "Keeps the Gemini Live desktop app signed in with this browser's Google session, and fresh as Google rotates it.",
@@ -37,10 +61,12 @@ export default defineConfig({
     // nativeMessaging: the app's native host (com.avi12.gemini_live) hands out the link's port and
     // token, wherever the browser installed this extension from.
     // storage and management: an install keeps its id and claim, and turns itself off once the user
-    // has added the extension to another browser (src/lib/instance.ts).
+    // has added the extension to another browser (src/lib/session/instance.ts).
     // scripting: reads the text the active tab shows, which the app hands Gemini with its picture
-    // of the screen (src/lib/page-text.ts).
-    permissions: ["cookies", "alarms", "nativeMessaging", "storage", "management", "scripting"],
+    // of the screen (src/lib/page/page-text.ts).
+    // offscreen: the logic runs in an offscreen document the service worker keeps open (runner.html),
+    // so a dev build swaps it with no reload (src/entrypoints/background.ts).
+    permissions: ["cookies", "alarms", "nativeMessaging", "storage", "management", "scripting", "offscreen"],
     // Every site, for the active tab's text and its address and title. Both schemes, for the cookies
     // too: Chrome derives a cookie's access URL from its Secure flag, so cookies.getAll only returns
     // Google's non-Secure session cookies (SID, HSID, APISID) with an http:// grant. An https-only
@@ -51,5 +77,5 @@ export default defineConfig({
       [ICON_SIZE_MEDIUM]: "icon/48.png",
       [ICON_SIZE_LARGE]: "icon/128.png"
     }
-  }
+  })
 });

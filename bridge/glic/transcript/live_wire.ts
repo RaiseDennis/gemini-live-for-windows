@@ -5,24 +5,44 @@
 // docs/live-transcript-wire.md.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import { Direction } from "@/glic/glic_protocol";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
-import { downlinkHandoverSchema, tapLiveDownlinks } from "./downlink_tap";
+import { tapLiveDownlinks } from "./downlink_tap";
 import { type Utterance, utteranceSchema } from "./transcript";
 
-/** What the wire hands a newer bridge: the session's utterances so far and the downlinks it follows. */
-export const wireHandoverSchema = z.object({
-  utterances: z.array(utteranceSchema),
-  openUser: z.number().int(),
-  unfinishedUser: z.number().int(),
-  openAssistant: z.number().int(),
-  hasWireSeen: z.boolean(),
-  replyDueAt: z.number().nullable(),
-  toolAnswerDueAt: z.number().nullable(),
-  downlinks: downlinkHandoverSchema
+/** No utterance: what an index of the wire holds while none is open. */
+const NONE = -1;
+
+/** The wire's part, kept across a hot swap: the session's utterances so far and where it is in them. */
+const wirePart = guardedPart({
+  schema: z.object({
+    // In the order the wire opened them; the array index is the transcript index
+    utterances: z.array(utteranceSchema),
+    // The user utterance still being transcribed
+    openUser: z.number().int(),
+    // A user utterance Gemini's reply closed before its final transcript arrived
+    unfinishedUser: z.number().int(),
+    // The Gemini utterance still being spoken
+    openAssistant: z.number().int(),
+    hasWireSeen: z.boolean(),
+    // When a reply to the user's words is overdue; null once Gemini responds
+    replyDueAt: z.number().nullable(),
+    // When the answer after a tool call is overdue; null once it starts
+    toolAnswerDueAt: z.number().nullable()
+  }),
+  create: () => ({
+    utterances: [],
+    openUser: NONE,
+    unfinishedUser: NONE,
+    openAssistant: NONE,
+    hasWireSeen: false,
+    replyDueAt: null,
+    toolAnswerDueAt: null
+  })
 });
-type WireHandover = z.infer<typeof wireHandoverSchema>;
 
 // Live can hang without showing anything: the user's words are transcribed, the mic keeps
 // streaming, yet Gemini never answers - at once, or after starting a tool such as its search.
@@ -68,28 +88,16 @@ function namesTool(value: unknown) {
 export function tapLiveTranscript({
   installation,
   relay,
-  handover
+  part
 }: {
   installation: Installation;
   relay: (index: number, utterance: Utterance) => void;
-  handover: WireHandover | undefined;
+  part: TakePart;
 }) {
-  /** Utterances in the order the wire opened them; the array index is the transcript index. */
-  let utterances: Utterance[] = handover?.utterances ?? [];
-  /** Index of the user utterance still being transcribed, or -1. */
-  let openUser = handover?.openUser ?? -1;
-  /** A user utterance Gemini's reply closed before its final transcript arrived, or -1. */
-  let unfinishedUser = handover?.unfinishedUser ?? -1;
-  /** Index of the Gemini utterance still being spoken, or -1. */
-  let openAssistant = handover?.openAssistant ?? -1;
-  let hasWireSeen = handover?.hasWireSeen ?? false;
-  /** When a reply to the user's words is overdue; null once Gemini responds. */
-  let replyDueAt: number | null = handover?.replyDueAt ?? null;
-  /** When the answer after a tool call is overdue; null once it starts. */
-  let toolAnswerDueAt: number | null = handover?.toolAnswerDueAt ?? null;
+  const wire = part(GlicPart.WIRE, wirePart);
 
   function utteranceAt(index: number) {
-    const utterance = utterances[index];
+    const utterance = wire.utterances[index];
     if (utterance === undefined) {
       throw new Error(`No utterance at index ${index}`);
     }
@@ -104,7 +112,7 @@ export function tapLiveTranscript({
   /** Opens a new utterance; its index. */
   function openUtterance(direction: Direction) {
     return (
-      utterances.push({
+      wire.utterances.push({
         direction,
         text: ""
       }) - 1
@@ -113,14 +121,14 @@ export function tapLiveTranscript({
 
   /** The user utterance an input transcript belongs to: the open one, or else a new one. */
   function inputUtterance(isFinal: boolean) {
-    if (openUser >= 0) {
-      return openUser;
+    if (wire.openUser >= 0) {
+      return wire.openUser;
     }
 
-    const isClosingUserUtterance = isFinal && unfinishedUser >= 0;
+    const isClosingUserUtterance = isFinal && wire.unfinishedUser >= 0;
     // A late final belongs to the utterance Gemini's reply closed, not to a new one.
     if (isClosingUserUtterance) {
-      return unfinishedUser;
+      return wire.unfinishedUser;
     }
 
     return openUtterance(Direction.USER);
@@ -139,9 +147,9 @@ export function tapLiveTranscript({
     const isFinal = field[0] === null;
     const index = inputUtterance(isFinal);
     utteranceAt(index).text = text;
-    openUser = isFinal ? -1 : index;
-    unfinishedUser = -1;
-    replyDueAt = Date.now() + NO_REPLY_MS;
+    wire.openUser = isFinal ? NONE : index;
+    wire.unfinishedUser = NONE;
+    wire.replyDueAt = Date.now() + NO_REPLY_MS;
     relayUtterance(index);
   }
 
@@ -155,16 +163,16 @@ export function tapLiveTranscript({
       return;
     }
 
-    const isNewAssistantUtterance = openAssistant < 0 || first === 1;
+    const isNewAssistantUtterance = wire.openAssistant < 0 || first === 1;
     if (isNewAssistantUtterance) {
-      openAssistant = openUtterance(Direction.ASSISTANT);
+      wire.openAssistant = openUtterance(Direction.ASSISTANT);
       // Gemini answering means the user's turn is over, even if its final transcript never came.
-      unfinishedUser = openUser;
-      openUser = -1;
+      wire.unfinishedUser = wire.openUser;
+      wire.openUser = NONE;
     }
 
-    utteranceAt(openAssistant).text += fragment;
-    relayUtterance(openAssistant);
+    utteranceAt(wire.openAssistant).text += fragment;
+    relayUtterance(wire.openAssistant);
   }
 
   /**
@@ -182,16 +190,16 @@ export function tapLiveTranscript({
 
     const input: unknown = msg[MsgField.INPUT_TRANSCRIPTION];
     if (Array.isArray(input)) {
-      hasWireSeen = true;
+      wire.hasWireSeen = true;
       onInputTranscript(input);
     }
 
     const status: unknown = msg[MsgField.STATUS];
     if (Array.isArray(status)) {
-      replyDueAt = null;
+      wire.replyDueAt = null;
 
       if (namesTool(status)) {
-        toolAnswerDueAt = Date.now() + NO_TOOL_ANSWER_MS;
+        wire.toolAnswerDueAt = Date.now() + NO_TOOL_ANSWER_MS;
       }
     }
 
@@ -200,50 +208,41 @@ export function tapLiveTranscript({
       return;
     }
 
-    replyDueAt = null;
+    wire.replyDueAt = null;
     const isToolOver = content[ContentField.AUDIO_CONFIG] != null || content[ContentField.INTERRUPTED] != null;
     if (isToolOver) {
-      toolAnswerDueAt = null;
+      wire.toolAnswerDueAt = null;
     }
 
     const output: unknown = content[ContentField.OUTPUT_TRANSCRIPTION];
     if (Array.isArray(output)) {
-      hasWireSeen = true;
+      wire.hasWireSeen = true;
       onOutputTranscript(output);
     }
 
     const isTurnEnded = content[ContentField.GENERATION_COMPLETE] != null || content[ContentField.INTERRUPTED] != null;
     if (isTurnEnded) {
-      openAssistant = -1;
+      wire.openAssistant = NONE;
     }
   }
 
-  const tap = tapLiveDownlinks({
+  tapLiveDownlinks({
     installation,
     onServerMessage,
-    handover: handover?.downlinks
+    part
   });
 
   return {
-    handOver: () => ({
-      utterances,
-      openUser,
-      unfinishedUser,
-      openAssistant,
-      hasWireSeen,
-      replyDueAt,
-      toolAnswerDueAt,
-      downlinks: tap.handOver()
-    }),
+    // Cleared in place: the state is the part the next version adopts
     reset() {
-      utterances = [];
-      openUser = -1;
-      unfinishedUser = -1;
-      openAssistant = -1;
-      replyDueAt = null;
-      toolAnswerDueAt = null;
+      wire.utterances.length = 0;
+      wire.openUser = NONE;
+      wire.unfinishedUser = NONE;
+      wire.openAssistant = NONE;
+      wire.replyDueAt = null;
+      wire.toolAnswerDueAt = null;
     },
-    seen: () => hasWireSeen,
-    overdueAt: () => replyDueAt ?? toolAnswerDueAt
+    seen: () => wire.hasWireSeen,
+    overdueAt: () => wire.replyDueAt ?? wire.toolAnswerDueAt
   };
 }

@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+
 import { HomeMessage, type HomeProtocolMap } from "@/google/protocols/home.ts";
 
-import { READ_REPORT_SCRIPT } from "./bridge-swap.ts";
 import { createFakeWebViewFactory } from "./fake-web-view.ts";
 import { createWebHost, RecoveryFailure, type WebHostOptions } from "./web-host.ts";
 import { PermissionDecision, PermissionKind, ProcessFailureKind } from "./web-view-port.ts";
 
 const CRASHES_TO_GIVE_UP = 4;
+const PAGE_SCRIPT = {
+  name: PageScriptName.HOME,
+  code: "bridge();"
+};
 
 function setup(overrides: Partial<WebHostOptions> = {}) {
   const factory = createFakeWebViewFactory();
@@ -19,7 +24,7 @@ function setup(overrides: Partial<WebHostOptions> = {}) {
   const host = createWebHost<HomeProtocolMap>({
     name: "test",
     factory,
-    bridgeScript: "bridge();",
+    pageScript: PAGE_SCRIPT,
     messageTimeoutMs: 500,
     isDebugging: false,
     isNavigationAllowed: uri => uri.startsWith("https://"),
@@ -44,12 +49,12 @@ function setup(overrides: Partial<WebHostOptions> = {}) {
 }
 
 describe("building the control", () => {
-  test("injects the bridge, blocks the rotation and wires the policies once", async () => {
+  test("attaches the bridge, blocks the rotation and wires the policies once", async () => {
     const { host, factory, ready } = setup();
     await host.ensureCore();
     const view = factory.latest;
     assert.ok(view);
-    assert.deepEqual(view.scripts, ["bridge();"]);
+    assert.deepEqual(view.pageScripts, [PAGE_SCRIPT]);
     assert.deepEqual(view.blocked, ["https://accounts.google.com/RotateCookies*"]);
     assert.equal(view.allows("https://x.example/"), true);
     assert.equal(view.allows("file:///c"), false);
@@ -134,66 +139,26 @@ describe("crash recovery", () => {
   });
 });
 
-describe("swapping the bridge", () => {
-  test("runs the new bridge in the live page and makes it the one later documents get", async () => {
+// The swap itself (watching the build, handing parts over, undoing a version that throws) is
+// winui-svelte's attachPageScript; the host only attaches the bridge to each control it builds
+describe("attaching the bridge", () => {
+  test("a control rebuilt after a browser crash gets the bridge attached again", async () => {
     const { host, factory } = setup();
     await host.ensureCore();
-    await host.swapBridge("bridge2();");
-    const view = factory.latest;
-    assert.ok(view);
-    assert.deepEqual(view.scripts, ["bridge();", "bridge2();"]);
-    assert.ok(view.ran.includes("bridge2();"));
-    assert.equal(view.reloads, 0);
-  });
-
-  test("a bridge that fails to install is logged, and the one the page had runs again", async () => {
-    const { host, factory, lines } = setup();
-    await host.ensureCore();
-    const view = factory.latest;
-    assert.ok(view);
-    view.scriptResults.set(
-      READ_REPORT_SCRIPT,
-      JSON.stringify({
-        isInstalled: false,
-        rebuilt: [],
-        error: "boom"
-      })
-    );
-    await host.swapBridge("bridge2();");
-    assert.deepEqual(view.scripts, ["bridge();", "bridge2();", "bridge();"]);
-    assert.ok(view.ran.includes("bridge();"));
-    assert.ok(lines.some(line => line.includes("failed to install (boom)")));
-  });
-
-  test("each handed-over part the new bridge started afresh is logged by name", async () => {
-    const { host, factory, lines } = setup();
-    await host.ensureCore();
-    factory.latest?.scriptResults.set(
-      READ_REPORT_SCRIPT,
-      JSON.stringify({
-        isInstalled: true,
-        rebuilt: ["host.adopted", "boot"]
-      })
-    );
-    await host.swapBridge("bridge2();");
-    assert.ok(lines.some(line => line.includes("host.adopted, boot")));
-  });
-
-  test("a control rebuilt after a swap starts with the swapped bridge", async () => {
-    const { host, factory } = setup();
-    await host.ensureCore();
-    await host.swapBridge("bridge2();");
     factory.latest?.fail(ProcessFailureKind.BROWSER_EXITED);
     await host.ensureCore();
     assert.equal(factory.views.length, 2);
-    assert.deepEqual(factory.latest?.scripts, ["bridge2();"]);
+    assert.deepEqual(
+      factory.views.map(view => view.pageScripts),
+      [[PAGE_SCRIPT], [PAGE_SCRIPT]]
+    );
   });
 
-  test("before warm-up it only sets the bridge the first control gets", async () => {
+  test("a render crash reloads the page under the bridge it has, never attaching a second", async () => {
     const { host, factory } = setup();
-    await host.swapBridge("bridge2();");
     await host.ensureCore();
-    assert.deepEqual(factory.latest?.scripts, ["bridge2();"]);
-    assert.deepEqual(factory.latest?.ran, []);
+    factory.latest?.fail(ProcessFailureKind.OTHER);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(factory.latest?.pageScripts, [PAGE_SCRIPT]);
   });
 });

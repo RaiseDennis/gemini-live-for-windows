@@ -17,8 +17,11 @@
 // session's state and the start, keep-alive and stop - is live/live_control.ts, and the commands
 // from C# go to it.
 //
-// Injected again into a running page (a hot swap in dev), it first undoes the bridge before it and
-// takes over its state (glic_handover.ts), so the Live session carries on without a reload.
+// It is a page script (shared/page_script.ts): run again in a live page (a hot swap in dev), the
+// earlier version stops and this one adopts its parts (glic_parts.ts), so the Live session carries
+// on without a reload.
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+import { z } from "@gemini-live/protocol/zod";
 
 import { installBootstrap } from "@/glic/host/bootstrap";
 import { createGlicHost } from "@/glic/host/glic_host";
@@ -34,11 +37,10 @@ import { submitAndRead } from "@/glic/page/text_action";
 import { readCaptions } from "@/glic/transcript/captions";
 import { tapLiveTranscript } from "@/glic/transcript/live_wire";
 import { transcriptRelay, type Utterance } from "@/glic/transcript/transcript";
-import type { Installation } from "@/shared/installation";
-import { BridgeKind, installPageBridge } from "@/shared/page_bridge";
+import { type BridgeStart, guardedPart, installBridge } from "@/shared/page_script";
 import { connectToApp } from "@/shared/webview_transport";
 
-import { type GlicHandover, readGlicHandover } from "./glic_handover";
+import { GlicPart } from "./glic_parts";
 import {
   Direction,
   ErrorMessage,
@@ -54,16 +56,23 @@ import {
 const REQUEST_TIMEOUT_MS = 3000;
 const UNAVAILABLE_POLL_MS = 500;
 
-/** Installs every part on the page; what it would hand a newer bridge. */
-function installGlicBridge({ installation, handover }: { installation: Installation; handover: GlicHandover }) {
+/** The page's own part, kept across a hot swap. */
+const pagePart = guardedPart({
+  schema: z.object({
+    // The stale-session page was seen and reported; nothing will start until a reload
+    isUnavailableReported: z.boolean()
+  }),
+  create: () => ({ isUnavailableReported: false })
+});
+
+/** Installs every part on the page, adopting those an earlier version left. */
+function startGlicBridge({ installation, part }: BridgeStart) {
   const app = connectToApp<GlicProtocolMap>({
     installation,
     timeoutMs: REQUEST_TIMEOUT_MS
   });
   const reports = appReports(app);
-
-  /** The stale-session page was seen and reported; nothing will start until a reload. */
-  let isUnavailableReported = handover.isUnavailableReported ?? false;
+  const page = part(GlicPart.PAGE, pagePart);
 
   // ===========================================================================
   // Patches that must be in place before Glic's scripts run. The parts that ask whether Live is
@@ -73,11 +82,11 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   keepPageVisible(installation);
   const tones = muteTones({
     installation,
-    handover: handover.tones
+    part
   });
   const voice = gateVoice({
     installation,
-    handover: handover.voice
+    part
   });
   const callTool = appToolCalls({
     app,
@@ -92,7 +101,7 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   const mic = installDesktopMic({
     installation,
     reopen: () => live.reopenMic(),
-    handover: handover.mic
+    part
   });
 
   const glic = createGlicHost({
@@ -113,7 +122,7 @@ function installGlicBridge({ installation, handover }: { installation: Installat
         return callTool(call);
       }
     },
-    handover: handover.host
+    part
   });
 
   const boot = installBootstrap({
@@ -126,11 +135,11 @@ function installGlicBridge({ installation, handover }: { installation: Installat
       },
       onFailed: () => reports.startFailure(ErrorMessage.PAGE_DID_NOT_START)
     },
-    handover: handover.boot
+    part
   });
   // A stale Google session still loads /glic and even adopts our host, but then shows "Gemini isn't
   // available right now" (its cookie rotation 401s). Report it so the host can offer a fresh sign-in.
-  if (!isUnavailableReported) {
+  if (!page.isUnavailableReported) {
     const watching = installation.repeat({
       milliseconds: UNAVAILABLE_POLL_MS,
       callback() {
@@ -139,7 +148,7 @@ function installGlicBridge({ installation, handover }: { installation: Installat
         }
 
         watching.stop();
-        isUnavailableReported = true;
+        page.isUnavailableReported = true;
         reports.error(ErrorMessage.UNAVAILABLE);
       }
     });
@@ -147,7 +156,7 @@ function installGlicBridge({ installation, handover }: { installation: Installat
 
   const transcript = transcriptRelay({
     send: line => reports.transcript(line),
-    handover: handover.transcript
+    part
   });
   // The first words of each user turn send the screen at once: Glic files a frame with whatever is
   // under way when it lands, and the regular nudge could leave the newest picture just outside the
@@ -173,7 +182,7 @@ function installGlicBridge({ installation, handover }: { installation: Installat
         });
       }
     },
-    handover: handover.wire
+    part
   });
 
   /** The caption scrape, only while the wire has carried no transcript. */
@@ -198,9 +207,9 @@ function installGlicBridge({ installation, handover }: { installation: Installat
     transcript,
     tryBootstrap: boot.tryBootstrap,
     tones,
-    isUnavailableReported: () => isUnavailableReported,
+    isUnavailableReported: () => page.isUnavailableReported,
     installation,
-    handover: handover.live
+    part
   });
 
   // ===========================================================================
@@ -215,28 +224,9 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   app.onMessage(GlicMessage.BEGIN_ACTION, () => live.beginAction());
   app.onMessage(GlicMessage.SUBMIT_AND_READ, () => submitAndRead());
   app.onMessage(GlicMessage.HUSH_VOICE, ({ data }) => voice.setHushed(hushedSchema.parse(data)));
-
-  return () => ({
-    tones: tones.handOver(),
-    voice: voice.handOver(),
-    mic: mic.handOver(),
-    host: glic.handOver(),
-    boot: boot.handOver(),
-    wire: wire.handOver(),
-    transcript: transcript.handOver(),
-    live: live.handOver(),
-    isUnavailableReported
-  });
 }
 
-installPageBridge({
-  kind: BridgeKind.GLIC,
-  install: ({ installation, handover, rebuilt }) =>
-    installGlicBridge({
-      installation,
-      handover: readGlicHandover({
-        handover,
-        rebuilt
-      })
-    })
+installBridge({
+  name: PageScriptName.GLIC,
+  start: startGlicBridge
 });

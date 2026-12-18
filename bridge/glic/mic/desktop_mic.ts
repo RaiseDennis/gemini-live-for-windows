@@ -2,19 +2,28 @@
 // capture goes through a gate the pill's mute button closes (see mic_gate.ts).
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import type { Microphone } from "@/glic/glic_protocol";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 import { gateMicrophone, type MicGate, micGateSchema } from "./mic_gate";
 import { isVirtualInput } from "./virtual_inputs";
 
-/** What the mic hands a newer bridge: the gates on the captures Glic holds, the mute and the pick. */
-export const micHandoverSchema = z.object({
-  gates: z.array(micGateSchema),
-  isMuted: z.boolean(),
-  micId: z.string().nullable()
+/** The mic's part, kept across a hot swap: the gates on the captures Glic holds, the mute and the pick. */
+const micPart = guardedPart({
+  schema: z.object({
+    gates: z.set(micGateSchema),
+    isMuted: z.boolean(),
+    // The microphone picked in the app's menu (null = Windows' default), applied to every capture
+    micId: z.string().nullable()
+  }),
+  create: () => ({
+    gates: new Set<MicGate>(),
+    isMuted: false,
+    micId: null
+  })
 });
-type MicHandover = z.infer<typeof micHandoverSchema>;
 
 /** Aliases Chromium adds for Windows' default devices. */
 enum MicAlias {
@@ -35,8 +44,6 @@ interface DesktopMic {
   setMic(id: string | null): void;
   /** Real microphones only, without Chromium's default-device aliases. */
   listMics(): Promise<Microphone[]>;
-  /** What a newer bridge carries on with. */
-  handOver(): MicHandover;
 }
 
 /** Which device "default" currently names, or '' if unknown. */
@@ -69,16 +76,14 @@ async function firstRealMicId() {
 export function installDesktopMic({
   installation,
   reopen,
-  handover
+  part
 }: {
   installation: Installation;
   reopen: () => void;
-  handover: MicHandover | undefined;
+  part: TakePart;
 }) {
-  const micGates = new Set<MicGate>(handover?.gates);
-  let isMuted = handover?.isMuted ?? false;
-  /** The microphone picked in the app's menu (null = Windows' default), applied to every capture. */
-  let micId: string | null = handover?.micId ?? null;
+  const state = part(GlicPart.MIC, micPart);
+  const micGates = state.gates;
 
   /**
    * Rewrites Glic's getUserMedia constraints: audio gets our processing and the resolved mic,
@@ -139,7 +144,7 @@ export function installDesktopMic({
         // No explicit pick: resolve the first real mic so Live never auto-opens a virtual/loopback
         // device (which records desktop audio). This covers the devicechange reopen too, since that
         // re-enters here. null keeps the explicit pick / default behaviour.
-        const deviceId = micId ?? (await firstRealMicId().catch(() => null));
+        const deviceId = state.micId ?? (await firstRealMicId().catch(() => null));
         const stream = await getUserMedia(
           withDesktopConstraints({
             constraints,
@@ -162,7 +167,7 @@ export function installDesktopMic({
         }
 
         const gate = await gateMicrophone(stream);
-        gate.setOpen(!isMuted);
+        gate.setOpen(!state.isMuted);
         micGates.add(gate);
         return gate.stream;
       }
@@ -191,7 +196,7 @@ export function installDesktopMic({
 
         followedDefault = label;
 
-        if (!micId) {
+        if (!state.micId) {
           reopen();
         }
       }
@@ -202,7 +207,7 @@ export function installDesktopMic({
 
   return {
     setMuted(value) {
-      isMuted = value;
+      state.isMuted = value;
       for (const gate of micGates) {
         // A capture Glic has stopped is done with: drop its gate rather than open or close it.
         const isCaptureLive = gate.stream.getAudioTracks().some(track => track.readyState === "live");
@@ -216,11 +221,11 @@ export function installDesktopMic({
     },
     setMic(id) {
       const next = id || null;
-      if (next === micId) {
+      if (next === state.micId) {
         return;
       }
 
-      micId = next;
+      state.micId = next;
       reopen();
     },
     async listMics() {
@@ -237,11 +242,6 @@ export function installDesktopMic({
           id: device.deviceId,
           label: device.label || "Microphone"
         }));
-    },
-    handOver: () => ({
-      gates: [...micGates],
-      isMuted,
-      micId
-    })
+    }
   } satisfies DesktopMic;
 }

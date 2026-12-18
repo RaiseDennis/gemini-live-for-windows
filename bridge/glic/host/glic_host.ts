@@ -1,11 +1,20 @@
 import type { PageText, Picture } from "@gemini-live/protocol/glic-payload";
+
 // The GlicBrowserHost we hand Glic's web client (ported from Chrome's own dev host): what it reports
 // about the browser, and the shared screen it serves as the focused tab. bootstrap.ts hands it over.
-import { z } from "@gemini-live/protocol/zod";
+import { GlicPart } from "@/glic/glic_parts";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 import { FormFactor, HostCapability, PANEL_STATE, Platform, TAB_ID } from "./glic_api";
 import { HOME_TOOLS, parseToolCall, type ToolCall, toolError, type ToolResult } from "./home_tools";
-import { observable, settableObservable, settableObservableSchema } from "./observable";
+import {
+  type AdoptedHost,
+  type ContextOptions,
+  contextOptionsSchema,
+  hostParts,
+  type TabContext
+} from "./host_schemas";
+import { observable, settableObservable } from "./observable";
 import { annotatedPageContent, byteStream } from "./page_content";
 
 // Glic sends Live one screenshot per focused tab id, so a fixed id gives one picture per turn. A
@@ -24,47 +33,6 @@ const SLOW_FRAME_MS = 1500;
 // The page text of a frame goes with the frames Glic pulls next to it for this long at most: they
 // come every 600 ms while Live runs, so older text is of a screen Gemini no longer sees
 const PAGE_TEXT_MAX_AGE_MS = 2000;
-
-/** What Glic asks of a tab's context; the screenshot and the page content are served, the rest is passed by. */
-const contextOptionsSchema = z
-  .looseObject({
-    viewportScreenshot: z.boolean().optional(),
-    annotatedPageContent: z.boolean().optional()
-  })
-  .optional();
-type ContextOptions = z.infer<typeof contextOptionsSchema>;
-
-const focusedTabSchema = z.object({
-  tabId: z.string(),
-  url: z.string(),
-  title: z.string(),
-  faviconUrl: z.string(),
-  documentMimeType: z.string(),
-  isMediaActive: z.boolean()
-});
-
-const focusedTabStateSchema = z.object({ hasFocus: z.object({ tabData: focusedTabSchema }) });
-
-const screenshotSchema = z.object({
-  data: z.instanceof(ArrayBuffer),
-  mimeType: z.string(),
-  widthPixels: z.number(),
-  heightPixels: z.number()
-});
-
-const tabContextSchema = z.object({
-  tabData: focusedTabSchema,
-  viewportScreenshot: screenshotSchema.optional(),
-  screenshotInfo: z
-    .object({
-      widthPixels: z.number(),
-      heightPixels: z.number()
-    })
-    .optional(),
-  // The tab's text as Chromium's AnnotatedPageContent protobuf (page_content.ts)
-  annotatedPageData: z.object({ annotatedPageContent: z.instanceof(ReadableStream) }).optional()
-});
-type TabContext = z.infer<typeof tabContextSchema>;
 
 /** The text of the browser tab a frame showed, and when that frame was taken. */
 interface ShownPage {
@@ -88,36 +56,6 @@ interface HostSession {
   callTool(call: ToolCall): Promise<ToolResult>;
 }
 
-/**
- * What the host hands a newer bridge. Glic holds the host it adopted and its subscriptions to two
- * observables, and never adopts another, so those stay and only what is behind them is swapped.
- * Each field is checked on its own by a guard and used as it is, never parsed: a parsed copy would
- * lose those identities, and a setting whose shape changed must not cost the adopted host.
- */
-export const hostHandoverFields = {
-  // The host an earlier bridge built: told apart by the calls Glic makes on it for Live
-  adopted: z.looseObject({
-    getContextFromTab: z.function({
-      input: [z.string(), contextOptionsSchema],
-      output: z.promise(tabContextSchema)
-    }),
-    captureScreenshot: z.function({
-      input: [],
-      output: z.promise(screenshotSchema.nullable())
-    }),
-    closePanel: z.function({
-      input: [],
-      output: z.promise(z.void())
-    })
-  }),
-  focusedTab: settableObservableSchema(focusedTabStateSchema),
-  captions: settableObservableSchema(z.boolean()),
-  nudges: z.number().int(),
-  windowTitle: z.string()
-};
-const hostHandoverSchema = z.object(hostHandoverFields);
-type HostHandover = z.infer<typeof hostHandoverSchema>;
-
 interface GlicHost {
   /** The object Glic's web client is initialized with. */
   host: object;
@@ -125,13 +63,12 @@ interface GlicHost {
   refreshScreen(now: number): void;
   /** Announces the screen at once, unless a pull is in flight: the user just started speaking. */
   refreshScreenNow(now: number): void;
-  handOver(): HostHandover;
 }
 
 declare global {
   interface Window {
     /** The host Glic was given: it keeps it for the page's life and never takes another. */
-    geminiLiveGlicHost?: HostHandover["adopted"];
+    geminiLiveGlicHost?: AdoptedHost;
   }
 }
 
@@ -149,7 +86,7 @@ function toScreenshot(picture: Picture) {
   };
 }
 
-export function createGlicHost({ session, handover }: { session: HostSession; handover: Partial<HostHandover> }) {
+export function createGlicHost({ session, part }: { session: HostSession; part: TakePart }) {
   // The text of the browser tab the newest frame shows, read with that frame; null when it showed
   // no such tab, or the text did not come in time
   let latestPage: ShownPage | null = null;
@@ -210,32 +147,45 @@ export function createGlicHost({ session, handover }: { session: HostSession; ha
   // announced as a new tab at once (once Glic has the frame it is holding, since a tab change drops
   // the pull in flight), and Glic pulls a frame of it under that name. Robust to any app and
   // language, as the title comes from Windows, not from reading the picture
-  let windowTitle = handover?.windowTitle ?? DESKTOP_TITLE;
+  const screen = part(
+    GlicPart.HOST_SCREEN,
+    guardedPart({
+      schema: hostParts.screen,
+      create: () => ({
+        nudges: 0,
+        windowTitle: DESKTOP_TITLE
+      })
+    })
+  );
 
   function noteWindow(title: string) {
-    const isSameWindow = title === windowTitle;
+    const isSameWindow = title === screen.windowTitle;
     if (isSameWindow) {
       return;
     }
 
-    windowTitle = title;
+    screen.windowTitle = title;
     setTimeout(() => nudgeScreen(Date.now()), 0);
   }
 
   // Captions on: Glic's caption overlay is the only page-visible source of the spoken text.
-  const captionSetting = handover?.captions ?? settableObservable(true);
+  const captionSetting = part(
+    GlicPart.HOST_CAPTIONS,
+    guardedPart({
+      schema: hostParts.captions,
+      create: () => settableObservable(true)
+    })
+  );
 
-  /** How many times the shared screen was announced as a new tab; part of its tab id. */
-  let nudges = handover?.nudges ?? 0;
   let lastNudge = 0;
   /** When Glic's pull for the viewport's current frame began; null when none is in flight. */
   let viewportStarted: number | null = null;
 
   function focusedTab() {
     return {
-      tabId: `${TAB_ID}-${nudges}`,
+      tabId: `${TAB_ID}-${screen.nudges}`,
       url: "https://localhost/desktop",
-      title: windowTitle,
+      title: screen.windowTitle,
       faviconUrl: "",
       documentMimeType: "text/html",
       isMediaActive: false
@@ -248,7 +198,13 @@ export function createGlicHost({ session, handover }: { session: HostSession; ha
       }
     };
   }
-  const focusedTabSetting = handover?.focusedTab ?? settableObservable(focusedTabState());
+  const focusedTabSetting = part(
+    GlicPart.HOST_FOCUSED_TAB,
+    guardedPart({
+      schema: hostParts.focusedTab,
+      create: () => settableObservable(focusedTabState())
+    })
+  );
 
   // Glic cancels the screenshot in flight when the tab changes, so a nudge during a slow grab would
   // throw that frame away, and the next one too: Gemini would keep an old picture for as long as
@@ -261,7 +217,7 @@ export function createGlicHost({ session, handover }: { session: HostSession; ha
   /** Announces the screen under a new tab id, so Glic pulls a fresh frame of it. */
   function nudgeScreen(now: number) {
     lastNudge = now;
-    nudges++;
+    screen.nudges++;
     focusedTabSetting.set(focusedTabState());
   }
 
@@ -372,8 +328,14 @@ export function createGlicHost({ session, handover }: { session: HostSession; ha
   };
 
   // The host Glic already adopted takes this bridge's methods; Glic calls them through it. Kept on the
-  // page too, so a bridge that lost the handover still reaches the one Glic holds
-  const adopted = handover.adopted ?? window.geminiLiveGlicHost ?? host;
+  // page too, so a version whose part failed its guard still reaches the one Glic holds
+  const adopted = part(
+    GlicPart.HOST_ADOPTED,
+    guardedPart({
+      schema: hostParts.adopted,
+      create: () => window.geminiLiveGlicHost ?? host
+    })
+  );
   if (adopted !== host) {
     Object.assign(adopted, host);
   }
@@ -392,13 +354,6 @@ export function createGlicHost({ session, handover }: { session: HostSession; ha
       if (!isGrabInFlight(now)) {
         nudgeScreen(now);
       }
-    },
-    handOver: () => ({
-      adopted,
-      focusedTab: focusedTabSetting,
-      captions: captionSetting,
-      nudges,
-      windowTitle
-    })
+    }
   } satisfies GlicHost;
 }

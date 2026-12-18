@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+
 import { GlicMessage, PageError } from "@/google/protocols/glic.ts";
 
 import { GlicHostEventKind } from "./glic-events.ts";
@@ -24,7 +26,12 @@ describe("warm-up", () => {
       ["SID"]
     );
     assert.deepEqual(view?.navigations, ["https://gemini.google.com/glic"]);
-    assert.deepEqual(view?.scripts, ["bridge();"]);
+    assert.deepEqual(view?.pageScripts, [
+      {
+        name: PageScriptName.GLIC,
+        code: "bridge();"
+      }
+    ]);
   });
 });
 

@@ -3,6 +3,7 @@ import {
   activeTabTextSchema,
   type BrowserCookie,
   browserCookiesSchema,
+  type DevSwapRequest,
   extensionInstanceSchema,
   InstanceVerdict,
   LinkMessage,
@@ -19,11 +20,7 @@ import type { createExtensionClaims } from "./extension-claims.ts";
 
 type Client = Messenger<LinkProtocolMap>;
 // What the app tells every extension to do, with nothing to answer
-type CommandMessage =
-  | typeof LinkMessage.PING
-  | typeof LinkMessage.REFRESH
-  | typeof LinkMessage.CHECK_UPDATE
-  | typeof LinkMessage.RETIRE;
+type CommandMessage = typeof LinkMessage.PING | typeof LinkMessage.REFRESH | typeof LinkMessage.RETIRE;
 
 // Answers an install's announcement (extension-claims.ts)
 type JudgeInstance = (announcement: { client: Client; instance: unknown }) => Promise<InstanceVerdict>;
@@ -340,8 +337,20 @@ export function createLinkClients({
     // Keeps every connected extension awake
     ping: () => sendAll(LinkMessage.PING),
     requestRefresh: () => sendAll(LinkMessage.REFRESH),
-    // A new build is in the extension's folder: each connected extension reloads into it
-    requestUpdateCheck: () => sendAll(LinkMessage.CHECK_UPDATE),
+    // Dev: each connected extension takes the rebuilt files live; their answers, one per browser
+    swapAll: (request: DevSwapRequest) =>
+      Promise.all([...clients].map(client => client.sendMessage(LinkMessage.DEV_SWAP, request))),
+    // Dev: each connected extension reloads, for a change it cannot take live; settles once each
+    // has answered (it reloads just after)
+    async reloadAll() {
+      await Promise.all(
+        [...clients].map(client =>
+          client
+            .sendMessage(LinkMessage.DEV_RELOAD)
+            .catch(error => log.write(`session link ${LinkMessage.DEV_RELOAD}: ${errorMessage(error)}`))
+        )
+      );
+    },
     requestCookies() {
       void queryAll();
     },

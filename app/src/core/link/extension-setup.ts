@@ -3,18 +3,12 @@ import path from "node:path";
 
 import { log } from "@/core/log/log.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { browserDir } from "@/lib/paths.ts";
+import { installedExtensionDir } from "@/lib/paths.ts";
 
 import { type BrowserPageRequest, type OpenBrowserPage, openBrowserPage } from "./browser-page.ts";
 import { type BrowserProfile, signedInBrowser } from "./signed-in-browser.ts";
 
-const EXTENSION_FOLDER = "extension";
 const BLANK_PAGE = "about:blank";
-
-// The folder the user drags onto the extensions page; the browser keeps loading it from here
-function installedExtensionDir(dir = browserDir()) {
-  return path.join(dir, EXTENSION_FOLDER);
-}
 
 // Puts the extension's files somewhere a browser can load them from
 async function copyShippedExtension({ shippedDir, targetDir }: { shippedDir: string; targetDir: string }) {

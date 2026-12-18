@@ -1,4 +1,6 @@
-import { BridgeKind, installPageBridge } from "@/shared/page_bridge";
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+
+import { installBridge } from "@/shared/page_script";
 import { collapseWhitespace, labelAndText } from "@/shared/text";
 import { connectToApp } from "@/shared/webview_transport";
 
@@ -18,10 +20,10 @@ const DISMISS_TEXT = /^(ok|got it|no thanks|not now|dismiss|done)$/i;
 const DISMISS_LABEL = /\b(close|dismiss)\b/i;
 // The page only answers HomeHost and never asks it anything, so this bounds nothing in practice.
 const MESSAGE_TIMEOUT_MS = 1000;
-// Stateless between requests, so a newer bridge (a hot swap in dev) needs nothing handed over.
-installPageBridge({
-  kind: BridgeKind.HOME,
-  install({ installation }) {
+// Stateless between requests, so a newer version (a hot swap in dev) adopts no parts.
+installBridge({
+  name: PageScriptName.HOME,
+  start({ installation }) {
     const app = connectToApp<HomeProtocolMap>({
       installation,
       timeoutMs: MESSAGE_TIMEOUT_MS
@@ -32,7 +34,6 @@ installPageBridge({
       return card !== null && stateOf(cardText(card)) !== null; // wait for the device state to load
     });
     app.onMessage(HomeMessage.PC_LIGHTS, () => measure());
-    return () => undefined;
   }
 });
 

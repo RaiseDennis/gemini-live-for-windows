@@ -2,6 +2,7 @@
 // Glic runs Live itself; this presses its buttons and watches its page.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import { ErrorMessage, State } from "@/glic/glic_protocol";
 import {
   Button,
@@ -14,21 +15,33 @@ import {
 } from "@/glic/page/glic_page";
 import { openTextEditor } from "@/glic/page/text_action";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 import type { AppReports } from "./app_reports";
 import { patchLiveTimeouts } from "./live_timeouts";
 
 /**
- * What Live control hands a newer bridge: whether the user wants Live running and whether it was
- * already up and watched, so the newer one watches it on instead of starting it over.
+ * Live control's part, kept across a hot swap: whether the user wants Live running and whether it
+ * was already up and watched, so the next version watches it on instead of starting it over.
  */
-export const liveHandoverSchema = z.object({
-  isSessionActive: z.boolean(),
-  isActionPending: z.boolean(),
-  isMonitoring: z.boolean(),
-  lastLive: z.number()
+const livePart = guardedPart({
+  schema: z.object({
+    // The user wants Live running; screen frames flow only while it does
+    isSessionActive: z.boolean(),
+    // A text turn paused Live, and the next start only resumes it
+    isActionPending: z.boolean(),
+    // Live came up and the monitor watches it
+    isMonitoring: z.boolean(),
+    // When Live was last seen running
+    lastLive: z.number()
+  }),
+  create: () => ({
+    isSessionActive: false,
+    isActionPending: false,
+    isMonitoring: false,
+    lastLive: 0
+  })
 });
-type LiveHandover = z.infer<typeof liveHandoverSchema>;
 
 const START_POLL_MS = 300;
 const MAX_START_TRIES = 100;
@@ -63,7 +76,7 @@ interface LiveParts {
   /** The stale-session page was seen and reported; nothing will start until a reload. */
   isUnavailableReported: () => boolean;
   installation: Installation;
-  handover: LiveHandover | undefined;
+  part: TakePart;
 }
 
 export function createLiveControl({
@@ -76,22 +89,17 @@ export function createLiveControl({
   tones,
   isUnavailableReported,
   installation,
-  handover
+  part
 }: LiveParts) {
-  /** The user wants Live running; screen frames flow only while it does. */
-  let isSessionActive = false;
+  const session = part(GlicPart.LIVE, livePart);
   let lastResume = 0;
   let resumeTries = 0;
-  /** When Live was last seen running. */
-  let lastLive = handover?.lastLive ?? 0;
   let lastTryAgain = 0;
   /** The missed deadline Live was last restarted for, so each restarts it once. */
   let restartedFor: number | null = null;
   /** Live breaking was reported; the host reloads us, so say it once. */
   let isBrokenReported = false;
   let isConsentAccepted = false;
-  /** A text turn paused Live, and the next start only resumes it. */
-  let isActionPending = handover?.isActionPending ?? false;
   let monitorTimer: ReturnType<typeof setInterval> | undefined;
   let startTimer: ReturnType<typeof setInterval> | undefined;
   installation.onDispose(() => {
@@ -112,7 +120,7 @@ export function createLiveControl({
 
   /** Live is running: forget any pause or breakage. */
   function markLive(now: number) {
-    lastLive = now;
+    session.lastLive = now;
     resumeTries = 0;
     isBrokenReported = false;
     reports.state(State.LISTENING);
@@ -131,7 +139,7 @@ export function createLiveControl({
   }
 
   function monitorTick() {
-    if (!isSessionActive) {
+    if (!session.isSessionActive) {
       return;
     }
 
@@ -164,7 +172,7 @@ export function createLiveControl({
       retry.click();
     }
 
-    const shouldReportBroken = wentWrong && now - lastLive > BROKEN_AFTER_MS && !isBrokenReported;
+    const shouldReportBroken = wentWrong && now - session.lastLive > BROKEN_AFTER_MS && !isBrokenReported;
     if (shouldReportBroken) {
       isBrokenReported = true;
       reports.error(ErrorMessage.LIVE_BROKE);
@@ -177,6 +185,7 @@ export function createLiveControl({
     }
 
     monitorTimer = setInterval(monitorTick, MONITOR_POLL_MS);
+    session.isMonitoring = true;
   }
 
   // First-run surfaces: consent ("Live will use your microphone") and the volume onboarding card.
@@ -206,7 +215,7 @@ export function createLiveControl({
   }
 
   function start() {
-    isSessionActive = true;
+    session.isSessionActive = true;
     wire.reset();
     transcript.reset();
     reports.forgetState();
@@ -216,7 +225,7 @@ export function createLiveControl({
     let tries = 0;
     startTimer = setInterval(() => {
       // No usable session: stop quietly. The host waits for the browser's session and reloads us.
-      const isSessionUnusable = !isSessionActive || isUnavailableReported();
+      const isSessionUnusable = !session.isSessionActive || isUnavailableReported();
       if (isSessionUnusable) {
         clearInterval(startTimer);
         return;
@@ -251,43 +260,38 @@ export function createLiveControl({
   }
 
   function stop() {
-    isSessionActive = false;
+    session.isSessionActive = false;
     clearInterval(startTimer);
     clickButton(Button.TEXT_MODE, Button.PAUSE_LIVE, Button.END);
     reports.state(State.IDLE);
   }
 
-  /** Carries on with the session an older bridge ran: watches Live on if it was up, else starts it. */
-  function carryOn(previous: LiveHandover) {
-    if (!previous.isSessionActive) {
+  /** Carries on with the session an earlier version ran: watches Live on if it was up, else starts it. */
+  function carryOn() {
+    const wasMonitoring = session.isMonitoring;
+    // The earlier version's monitor went with it; this one watches only once it begins its own
+    session.isMonitoring = false;
+
+    if (!session.isSessionActive) {
       return;
     }
 
-    if (!previous.isMonitoring) {
+    if (!wasMonitoring) {
       start();
       return;
     }
 
-    isSessionActive = true;
     beginMonitor();
   }
 
-  if (handover) {
-    carryOn(handover);
-  }
+  carryOn();
 
   return {
     /** Whether the user wants Live running. */
-    isActive: () => isSessionActive,
-    handOver: () => ({
-      isSessionActive,
-      isActionPending,
-      isMonitoring: monitorTimer !== undefined,
-      lastLive
-    }),
+    isActive: () => session.isSessionActive,
     /** Restarts a running Live, which reopens the microphone. */
     reopenMic() {
-      if (!isSessionActive) {
+      if (!session.isSessionActive) {
         return;
       }
 
@@ -298,26 +302,27 @@ export function createLiveControl({
     // pauses that the bridge resumes, stay quiet
     /** C#'s Start: the user's, or the resume after a text turn. */
     startCommand() {
-      if (!isActionPending) {
+      if (!session.isActionPending) {
         tones.allowFor(TONE_WINDOW_MS);
       }
 
-      isActionPending = false;
+      session.isActionPending = false;
       start();
     },
     /** C#'s Stop: the user ended Live. */
     stopCommand() {
       tones.allowFor(TONE_WINDOW_MS);
-      isActionPending = false;
+      session.isActionPending = false;
       stop();
     },
     /** Pauses Live for a Google-apps text turn (page/text_action.ts); C# resumes it with Start. */
     beginAction() {
-      isActionPending = true;
-      isSessionActive = false;
+      session.isActionPending = true;
+      session.isSessionActive = false;
       clearInterval(startTimer);
       clearInterval(monitorTimer);
       monitorTimer = undefined;
+      session.isMonitoring = false;
       return openTextEditor();
     }
   };

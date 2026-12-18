@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import type { DevSwapRequest } from "@gemini-live/protocol/link";
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
 import type { GoogleAccount } from "@gemini-live/protocol/view";
 
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -20,7 +22,7 @@ import { createSessionHub } from "./session/session-hub.ts";
 import { createGoogleSignIn } from "./session/sign-in/google-sign-in.ts";
 import { createSharedView } from "./shared-view.ts";
 import type { SharedView } from "./shared-view.ts";
-import { BridgeName, readBridgeScript } from "./web-host/bridge-script.ts";
+import { readBridgeScript } from "./web-host/bridge-script.ts";
 import { createWinUiWebViewFactory } from "./web-host/winui-web-view.ts";
 
 const GLIC_PROFILE = "WebView2";
@@ -74,11 +76,11 @@ async function readBridges(directory: string | undefined) {
   const options = directory === undefined ? {} : { directory };
   const [glic, home] = await Promise.all([
     readBridgeScript({
-      name: BridgeName.GLIC,
+      name: PageScriptName.GLIC,
       ...options
     }),
     readBridgeScript({
-      name: BridgeName.HOME,
+      name: PageScriptName.HOME,
       ...options
     })
   ]);
@@ -265,12 +267,9 @@ function googleServices({
     },
     setMicrophone: glic.setMicrophone,
     listMicrophones: glic.listMicrophones,
-    // Dev: a rebuilt bridge, swapped into the page it runs in without reloading it
-    swapBridge({ name, code }: { name: BridgeName; code: string }) {
-      const host = name === BridgeName.GLIC ? glic : home;
-      return host.swapBridge(code);
-    },
-    // Dev: the extension's folder holds a new build; the connected extensions reload into it
-    requestExtensionUpdate: () => link.requestExtensionUpdate()
+    // Dev: the connected extensions take a build's changed files live, with no reload
+    requestExtensionSwap: (request: DevSwapRequest) => link.requestExtensionSwap(request),
+    // Dev: the connected extensions reload, for a change they cannot take live
+    requestExtensionReload: () => link.requestExtensionReload()
   };
 }

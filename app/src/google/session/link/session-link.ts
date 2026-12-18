@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { BrowserCookie, DevSwapRequest } from "@gemini-live/protocol/link";
 
 import type { LinkPublisher, Logger } from "@/google/ports.ts";
 import { createEmitter } from "@/lib/emitter.ts";
@@ -100,8 +100,10 @@ export function createSessionLink({
     onExtensionLinkChanged: linkEmitter.subscribe,
     // The active tab of each linked browser and the text it shows now (page-text.ts picks the one in front)
     readActiveTabs: () => clients.readActiveTabs(),
-    // Dev: a new build is in the extension's folder; the connected extensions reload into it
-    requestExtensionUpdate: () => clients.requestUpdateCheck(),
+    // Dev: the connected extensions take a build's changed files live (dev-extension.ts)
+    requestExtensionSwap: (request: DevSwapRequest) => clients.swapAll(request),
+    // Dev: the connected extensions reload, for what they cannot take live
+    requestExtensionReload: () => clients.reloadAll(),
     start: server.start,
     stop(this: void) {
       server.stop();

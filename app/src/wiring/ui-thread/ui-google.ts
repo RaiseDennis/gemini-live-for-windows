@@ -1,7 +1,6 @@
 import type { MessagePort } from "node:worker_threads";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
-import { readPillDevMarker } from "@gemini-live/protocol/pill-dev";
 import { createMessagePortTransport } from "winui-svelte/state/host";
 
 import { publishNativeHost } from "@/core/link/native-host-registration.ts";
@@ -9,8 +8,8 @@ import { createGoogleServices } from "@/google/google-services.ts";
 import type { LinkPublisher } from "@/google/ports.ts";
 import { serveGoogle } from "@/google/remote/google-server.ts";
 import { createMedia } from "@/media/media.ts";
+import { attachDevExtension } from "@/wiring/dev/dev-extension.ts";
 import { describeSwap, onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
-import { swapDevBuilds } from "@/wiring/dev/dev-swaps.ts";
 import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
 import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 import { sealer } from "@/wiring/ui-thread/secret-sealer.ts";
@@ -86,12 +85,9 @@ export async function startGoogle({
   });
   services.warmUp().catch((error: unknown) => log(`google warm-up: ${String(error)}`));
 
-  const devMarker = readPillDevMarker();
-  if (devMarker) {
-    swapDevBuilds({
-      repoRoot: devMarker.repoRoot,
-      target: services,
-      log
-    });
-  }
+  // A dev run swaps each rebuild of the extension into the browsers (a no-op outside one)
+  attachDevExtension({
+    target: services,
+    log
+  }).catch((error: unknown) => log(`dev extension: ${String(error)}`));
 }

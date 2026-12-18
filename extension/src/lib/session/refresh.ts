@@ -7,6 +7,10 @@
 // asks the user to sign in.
 
 import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
+import { z } from "@gemini-live/protocol/zod";
+import { createGuard } from "@gemini-live/protocol/zod-guard";
+
+import { getCookie } from "@/lib/shell/chrome-calls";
 
 // The body Google's own pages send; the values are placeholders the endpoint doesn't check
 const ROTATE_BODY = '[000,"-0000000000000000000"]';
@@ -23,7 +27,17 @@ const ROTATE_EVERY_MS = 10 * 60_000;
 // Rotate this long before the cookie expires
 const EXPIRY_MARGIN_MS = 60_000;
 
-let lastRotationAt = 0;
+const MS_PER_SECOND = 1000;
+
+const rotationSchema = z.object({ lastAt: z.number() });
+
+/** When the session was last rotated; a part, so a swapped version keeps the cooldown. */
+export type Rotation = z.infer<typeof rotationSchema>;
+
+export const rotationPart = {
+  isValid: createGuard(rotationSchema),
+  create: () => ({ lastAt: 0 }) satisfies Rotation
+};
 
 /**
  * When to rotate next: just before the cookie expires if that comes first, else after the usual
@@ -31,7 +45,7 @@ let lastRotationAt = 0;
  * usually applies.
  */
 export async function nextRotationAt() {
-  const cookie = await browser.cookies.get({
+  const cookie = await getCookie({
     url: ROTATE_COOKIES_URL,
     name: ROTATED_COOKIE
   });
@@ -40,18 +54,18 @@ export async function nextRotationAt() {
     return usual;
   }
 
-  const beforeExpiry = cookie.expirationDate * 1000 - EXPIRY_MARGIN_MS;
+  const beforeExpiry = cookie.expirationDate * MS_PER_SECOND - EXPIRY_MARGIN_MS;
   // An already expired cookie must not make the alarm fire back to back
   return Math.max(Date.now() + ROTATE_COOLDOWN_MS, Math.min(usual, beforeExpiry));
 }
 
 /** Asks Google to rotate the session's cookies, unless it was just asked. */
-export async function rotateGoogleSession() {
-  if (Date.now() - lastRotationAt < ROTATE_COOLDOWN_MS) {
+export async function rotateGoogleSession(rotation: Rotation) {
+  if (Date.now() - rotation.lastAt < ROTATE_COOLDOWN_MS) {
     return;
   }
 
-  lastRotationAt = Date.now();
+  rotation.lastAt = Date.now();
 
   try {
     const response = await fetch(ROTATE_COOKIES_URL, {

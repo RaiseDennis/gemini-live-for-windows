@@ -4,23 +4,21 @@
 // the user starts or ends Live themselves.
 import { z } from "@gemini-live/protocol/zod";
 
+import { GlicPart } from "@/glic/glic_parts";
 import type { Installation } from "@/shared/installation";
+import { guardedPart, type TakePart } from "@/shared/page_script";
 
 const TONE_SOURCE = /^https:\/\/gemini\.gstatic\.com\/.+\.ogg(?:$|\?)/;
 
-/** What the gate hands a newer bridge: until when the tones may still play. */
-export const toneHandoverSchema = z.object({ audibleUntil: z.number() });
-type ToneHandover = z.infer<typeof toneHandoverSchema>;
+/** The gate's part, kept across a hot swap: until when the tones may still play. */
+const tonesPart = guardedPart({
+  schema: z.object({ until: z.number() }),
+  create: () => ({ until: 0 })
+});
 
 /** Holds back Live's tones. The gate is `allowFor`: tones may play for that many milliseconds. */
-export function muteTones({
-  installation,
-  handover
-}: {
-  installation: Installation;
-  handover: ToneHandover | undefined;
-}) {
-  const audible = { until: handover?.audibleUntil ?? 0 };
+export function muteTones({ installation, part }: { installation: Installation; part: TakePart }) {
+  const audible = part(GlicPart.TONES, tonesPart);
   // The original play, typed as a plain function so it can be kept apart from its prototype
   const original: { play: (this: HTMLMediaElement) => Promise<void> } = HTMLMediaElement.prototype;
   const { play } = original;
@@ -41,7 +39,6 @@ export function muteTones({
   return {
     allowFor(milliseconds: number) {
       audible.until = Date.now() + milliseconds;
-    },
-    handOver: () => ({ audibleUntil: audible.until })
+    }
   };
 }

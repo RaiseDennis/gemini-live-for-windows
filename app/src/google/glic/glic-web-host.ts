@@ -1,3 +1,5 @@
+import { PageScriptName } from "@gemini-live/protocol/page-scripts";
+
 import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { Logger } from "@/google/ports.ts";
 import type { GlicProtocolMap } from "@/google/protocols/glic.ts";
@@ -74,7 +76,10 @@ export function createGlicWebHost({
   return createWebHost<GlicProtocolMap>({
     name: "glic",
     factory,
-    bridgeScript,
+    pageScript: {
+      name: PageScriptName.GLIC,
+      code: bridgeScript
+    },
     messageTimeoutMs: SUBMIT_TIMEOUT_MS,
     isDebugging,
     isNavigationAllowed: isGoogleNavigation,
