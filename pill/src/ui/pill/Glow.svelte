@@ -1,136 +1,121 @@
 <script lang="ts">
   import { view } from "@/lib/view.svelte.ts";
-  import { voice } from "@/lib/voice-level.svelte.ts";
-  import { PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
-  import { emphasizedDecelerate } from "@/ui/motion/easing.ts";
-  import { glideWidth } from "@/ui/motion/glide-width.ts";
+  import { collapse, ORB_WIDTH, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import BorealisGlow from "@/ui/glow/BorealisGlow.svelte";
+  import { easeOut, emphasizedDecelerate } from "@/ui/motion/easing.ts";
   import { Motion, REDUCED_MOTION_QUERY } from "@/ui/motion/motion.ts";
-  import { GlowMode } from "@gemini-live/protocol/view";
+  import { Glide } from "@/ui/motion/glide.ts";
   import type { Snippet } from "svelte";
+  import { untrack } from "svelte";
   import { linear } from "svelte/easing";
   import { Tween } from "svelte/motion";
   import { mediaQuery } from "winui-svelte/window";
 
   const { children }: { children: Snippet } = $props();
 
-  const REST_OPACITY = 0.35;
-  const STEADY_OPACITY = 0.75;
-  const BREATHE_LOW = 0.5;
-  const BREATHE_HIGH = 1;
-  const BREATHE_MILLISECONDS = 1400;
-  const LEVEL_FLOOR = 0.45;
-  const GEMINI_GAIN = 0.55;
-  const USER_GAIN = 0.35;
-
+  // The glow's panel never moves or resizes (a swap chain escapes the capsule's clip and lags a resize);
+  // its shader narrows the capsule it draws from the left instead, by this inset, on the same curve and
+  // timing as the buttons' container clip below. It runs on the clock, read by the
+  // glow as it draws each frame (no reactive tick per frame); it starts from where it is, so a click
+  // mid-glide reverses it smoothly
+  const foldInset = new Glide({
+    value: untrack(() => collapse.isCollapsed) ? PILL_WIDTH - ORB_WIDTH : 0,
+    easing: easeOut
+  });
   const reducedMotion = mediaQuery(REDUCED_MOTION_QUERY);
 
-  const followedOpacity = $derived.by(() => {
-    const gain = voice.isUser ? USER_GAIN : GEMINI_GAIN;
-    return LEVEL_FLOOR + voice.loudness * gain;
+  $effect(() => {
+    const target = collapse.isCollapsed ? PILL_WIDTH - ORB_WIDTH : 0;
+    const duration = collapse.isCollapsed ? Motion.FOLD_MILLISECONDS : Motion.UNFOLD_MILLISECONDS;
+    foldInset.retarget({
+      to: target,
+      duration: reducedMotion.matches ? 0 : duration
+    });
+    followFold();
   });
 
-  const isBreathingMode = $derived(view.glow.mode === GlowMode.BREATHE);
-  const isBreathing = $derived(isBreathingMode && !reducedMotion.matches && view.isShown);
-  const isFollowing = $derived(view.glow.mode === GlowMode.LEVEL);
+  function leftInsetAt(now: number) {
+    return foldInset.valueAt(now);
+  }
 
-  const opacity = $derived.by(() => {
-    if (!view.isShown) {
-      return 0;
+  // The capsule is the container of the buttons: they keep their places and its left edge covers and
+  // uncovers them, so none can be outside it. Its clip follows the same glide as the glow, a frame at a
+  // time while it moves; a clip is drawn by the compositor, so nothing is laid out and the right end
+  // stays still
+  let containerInset = $state(untrack(() => foldInset.valueAt(performance.now())));
+  let followFrame = 0;
+
+  function followFold() {
+    cancelAnimationFrame(followFrame);
+
+    function onFrame(now: number) {
+      containerInset = foldInset.valueAt(now);
+
+      if (foldInset.isDoneAt(now)) {
+        return;
+      }
+
+      followFrame = requestAnimationFrame(onFrame);
     }
 
-    if (isFollowing) {
-      return followedOpacity;
-    }
+    followFrame = requestAnimationFrame(onFrame);
+  }
 
-    if (isBreathingMode) {
-      return STEADY_OPACITY;
-    }
+  $effect(() => () => cancelAnimationFrame(followFrame));
 
-    return REST_OPACITY;
-  });
+  const containerClip = $derived(`inset(0 0 0 ${containerInset}px round ${ORB_WIDTH / 2}px)`);
 
+  // The glow's panel is a swap chain of its own, which does not take the pill's fade, so it follows
+  // the pill's enter and exit itself, on the same curves
   const shownOpacity = new Tween(0);
 
-  // The blurred band is drawn as a sprite of its own, which does not take the pill's fade, so it
-  // follows the pill's enter and exit itself, on the same curves
-  const timing = $derived.by(() => {
-    if (!view.isShown) {
-      return {
-        duration: Motion.EXIT_MILLISECONDS,
-        easing: linear
-      };
-    }
-
-    if (isFollowing) {
-      return {
-        duration: Motion.FOLLOW_MILLISECONDS,
-        easing: linear
-      };
-    }
-
-    return {
-      duration: Motion.ENTER_MILLISECONDS,
-      easing: emphasizedDecelerate
-    };
-  });
-
   $effect(() => {
-    void shownOpacity.set(opacity, timing);
-  });
-
-  function breathe(node: HTMLElement) {
-    if (!isBreathing) {
+    if (view.isShown) {
+      void shownOpacity.set(1, {
+        duration: Motion.ENTER_MILLISECONDS,
+        easing: emphasizedDecelerate
+      });
       return;
     }
 
-    const animation = node.animate(
-      [{ opacity: BREATHE_LOW }, { opacity: BREATHE_HIGH }],
-      {
-        duration: BREATHE_MILLISECONDS,
-        iterations: Infinity,
-        direction: "alternate",
-        easing: "ease-in-out"
-      }
-    );
-    return () => animation.cancel();
-  }
+    void shownOpacity.set(0, {
+      duration: Motion.EXIT_MILLISECONDS,
+      easing: linear
+    });
+  });
 </script>
 
 <grid
   style:min-width="{PILL_WIDTH}px"
   class="right-edge">
-  <grid class="glow-and-pill" {@attach glideWidth()}>
-    <border class="live-pill-base"></border>
-    <!-- A prop, not style:opacity: the tween changes it every frame, and each new inline style value is
-       compiled into a XAML style -->
-    <grid class="glow-layers" {@attach breathe} opacity={shownOpacity.current}>
-      <border class="live-glow"></border>
-      <border class="live-glow-highlight"></border>
+  <grid class="glow-and-pill">
+    <BorealisGlow alpha={shownOpacity.current} {leftInsetAt} />
+    <grid style:clip-path={containerClip} class="container">
+      {@render children()}
     </grid>
-    {@render children()}
   </grid>
 </grid>
 
 <style>
-  /* The capsule keeps to the window's right edge by the grid itself: an empty column takes the rest.
-     An alignment, or an offset worked out from the window's width, put it in the wrong place for a
-     frame whenever the window resized */
+  /* One column as wide as the window, the capsule aligned to its right end. An `auto` column sized
+     to the capsule was measured a frame behind the gliding width, so the wider capsule spilled past
+     its slot and was cut flat there; a slot that is always at least as wide never does. The window
+     sizes to this grid's min-width, so it does not resize for a fold */
   .right-edge {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
   }
 
+  /* The fold never changes a size, so nothing is laid out mid-glide and the right end cannot move. The
+     capsule stays as wide as the pill (PILL_WIDTH), pinned right; the glow draws the narrowing capsule
+     itself, and the buttons' container is clipped to the same capsule */
   .glow-and-pill {
     display: grid;
-    grid-column: 2;
+    justify-self: end;
+    width: 468px;
   }
 
-  .glow-and-pill > *,
-  .glow-layers > * {
+  .glow-and-pill > * {
     grid-area: 1 / 1;
-  }
-
-  .glow-layers {
-    display: grid;
   }
 </style>

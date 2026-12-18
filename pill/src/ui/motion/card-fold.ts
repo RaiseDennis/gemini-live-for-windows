@@ -3,7 +3,7 @@ import { untrack } from "svelte";
 import { collapse } from "@/ui/fold/collapse.svelte.ts";
 import { onFoldChange } from "@/ui/fold/fold-listeners.ts";
 import { isAnimatable } from "@/ui/motion/animatable.ts";
-import { CAPSULE_EASING } from "@/ui/motion/glide-width.ts";
+import { CAPSULE_EASING } from "@/ui/motion/easing.ts";
 import { Motion } from "@/ui/motion/motion.ts";
 
 // The conversation above the pill folds with it: on a fold it sinks and shrinks toward the orb at the

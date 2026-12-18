@@ -1,5 +1,6 @@
 <script lang="ts">
   import { view } from "@/lib/view.svelte.ts";
+  import { voice } from "@/lib/voice-level.svelte.ts";
   import { Motion } from "@/ui/motion/motion.ts";
   import Waveform from "@/ui/pill/Waveform.svelte";
   import { LiveStatus } from "@gemini-live/protocol/view";
@@ -10,7 +11,28 @@
   // The pill's middle: the waveform while it listens, otherwise the status in words, with its detail
   // as the tool tip
   const isListening = $derived(view.status === LiveStatus.LISTENING);
-  const middleKey = $derived(isListening ? "waveform" : view.status);
+  // While it listens and nobody speaks, the pill invites a request, as Gemini Live does; the waveform
+  // shows once there is speech to follow, and stays a moment after it so a pause does not flicker it
+  const SPEECH_LEVEL = 0.08;
+  const WAVEFORM_HOLD_MILLISECONDS = 900;
+  let isSpeechRecent = $state(false);
+
+  $effect(() => {
+    const isSpeech = voice.loudness > SPEECH_LEVEL;
+    if (!isSpeech) {
+      return;
+    }
+
+    isSpeechRecent = true;
+    const hold = setTimeout(() => {
+      isSpeechRecent = false;
+    }, WAVEFORM_HOLD_MILLISECONDS);
+    return () => clearTimeout(hold);
+  });
+
+  const isShowingWaveform = $derived(isListening && isSpeechRecent);
+  const statusText = $derived(isListening ? "Ask Gemini" : view.status);
+  const middleKey = $derived(isShowingWaveform ? "waveform" : statusText);
   // A stopped or unconfigured Gemini interrupts; every other change of status waits its turn
   const isFailure = $derived(view.status === LiveStatus.STOPPED || view.status === LiveStatus.NEEDS_SETUP);
   const statusPriority = $derived.by(() => {
@@ -38,14 +60,14 @@
       in:fade={{ duration: Motion.STANDARD_MILLISECONDS }}
       out:fade={{ duration: Motion.SWAP_OUT_MILLISECONDS }}
     >
-      {#if isListening}
+      {#if isShowingWaveform}
         <Waveform />
       {:else}
         <TextBlock
-          class="live-supporting-text"
+          class="pill-status-text"
           {@attach liveRegion({ priority: statusPriority })}
           automationId="pill-status"
-        >{view.status}</TextBlock>
+        >{statusText}</TextBlock>
       {/if}
     </border>
   {/key}
@@ -53,7 +75,7 @@
 
 <style>
   .middle {
-    grid-column: 2;
+    grid-column: 3;
     align-self: center;
   }
 
@@ -61,7 +83,7 @@
     justify-self: center;
   }
 
-  .live-supporting-text {
+  .pill-status-text {
     text-overflow: ellipsis;
   }
 </style>

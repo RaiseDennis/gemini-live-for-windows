@@ -25,14 +25,23 @@
   --live-primary: #0b57d0;
   --live-share: #d3e3fd;
   --live-on-share: #041e49;
-  --live-muted: #f9dedc;
-  --live-on-muted: #410e0b;
+  /* The muted mic as Gemini Live on Android draws it (its Lumi colours): a faint neutral wash
+     (onSurfaceLow) behind an icon in the plain text colour (onSurface), not a red alarm */
+  --live-muted: rgb(0 0 0 / 0.08);
+  --live-on-muted: #000;
   --live-error: #b3261e;
   --live-disabled-text: rgb(29 27 32 / 0.38);
   --live-disabled-outline: rgb(29 27 32 / 0.12);
   --live-hover-layer: rgb(31 31 31 / 0.08);
   --live-pressed-layer: rgb(31 31 31 / 0.1);
   --live-card-surface: rgb(243 237 247 / 0.94);
+
+  /* The pill's glass, sampled from Gemini Live on Android: white that turns blue toward its bottom
+     edge, near-black icons and a grey invitation to ask */
+  --pill-ink: #1f1f1f;
+  --pill-ink-dim: #596171;
+  --pill-hover-layer: rgb(31 31 31 / 0.08);
+  --pill-pressed-layer: rgb(31 31 31 / 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,14 +60,20 @@
     --live-primary: #a8c7fa;
     --live-share: #a8c7fa;
     --live-on-share: #062e6f;
-    --live-muted: #f2b8b5;
-    --live-on-muted: #601410;
+    --live-muted: rgb(255 255 255 / 0.12);
+    --live-on-muted: #e0e0e0;
     --live-error: #f2b8b5;
     --live-disabled-text: rgb(227 227 227 / 0.38);
     --live-disabled-outline: rgb(227 227 227 / 0.12);
     --live-hover-layer: rgb(227 227 227 / 0.08);
     --live-pressed-layer: rgb(227 227 227 / 0.1);
     --live-card-surface: rgb(47 47 49 / 0.88);
+
+    /* Navy glass, its bottom edge lit deep blue with a cyan core in the middle */
+    --pill-ink: #e3e3e3;
+    --pill-ink-dim: #96b2d3;
+    --pill-hover-layer: rgb(255 255 255 / 0.12);
+    --pill-pressed-layer: rgb(255 255 255 / 0.2);
   }
 }
 
@@ -168,39 +183,32 @@ text-block {
   border-radius: 38px;
 }
 
-.live-pill-base {
-  border-radius: 38px;
-  background-image: linear-gradient(to bottom, #f3e8f4, #e4d3ea);
+/* The pill's icons: light ink straight on the glass, a faint wash under the pointer */
+.live-bare-button {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: transparent;
+  --button-background: transparent;
+  --button-background-pointer-over: var(--pill-hover-layer);
+  --button-background-pressed: var(--pill-pressed-layer);
+  --button-foreground: var(--pill-ink);
 }
 
-.live-glow {
-  border-radius: 38px;
-  background-image: linear-gradient(to top, rgb(96 170 244 / 0.85) 0%, rgb(124 182 246 / 0.5) 35%, transparent 85%);
+.live-path-bare {
+  fill: var(--pill-ink);
 }
 
-.live-glow-highlight {
-  border-radius: 38px;
-  background-image: radial-gradient(ellipse at 60% 110%, rgb(150 208 255 / 0.7) 0%, transparent 55%);
-}
-
-@media (prefers-color-scheme: dark) {
-  .live-pill-base {
-    background-image: linear-gradient(to bottom, #0a1420, #133251);
-  }
-
-  .live-glow {
-    background-image: linear-gradient(to top, #437ee4 0%, #3c72ec 18%, transparent 60%);
-  }
-
-  .live-glow-highlight {
-    background-image: radial-gradient(ellipse at 88% 100%, #79c6fe 0%, transparent 45%);
-  }
+/* The pill's middle: the invitation to ask, in Gemini Live's soft blue-grey */
+.pill-status-text {
+  font-size: 22px;
+  color: var(--pill-ink-dim);
 }
 
 .live-wave-bar {
   width: 3px;
   border-radius: 2px;
-  background-color: var(--live-wave);
+  background-color: var(--pill-ink);
 }
 
 .live-chip {

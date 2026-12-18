@@ -2,11 +2,10 @@
   import { findSharedDisplayName } from "@/lib/display/display-labels.ts";
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { collapse, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
-  import { micPathData } from "@/ui/glyph/morph/mic-icon.ts";
-  import MorphIcon from "@/ui/glyph/morph/MorphIcon.svelte";
   import { GlyphButtonKind } from "@/ui/glyph/glyph-button.ts";
   import GlyphButton from "@/ui/glyph/GlyphButton.svelte";
-  import { Glyph } from "@/ui/glyph/glyphs.ts";
+  import PillIcon from "@/ui/glyph/PillIcon.svelte";
+  import { PillIcon as PillIconShape } from "@/ui/glyph/pill-icons.ts";
   import DisplayMenu from "@/ui/menu/DisplayMenu.svelte";
   import GearMenu from "@/ui/menu/gear/GearMenu.svelte";
   import FoldControl from "@/ui/pill/FoldControl.svelte";
@@ -15,7 +14,7 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
 
   const MIN_DISPLAYS_TO_PICK = 2;
-  const GLYPH_SIZE = 24;
+  const GLYPH_SIZE = 30;
 
   const hasDisplayPicker =$derived(view.displays.length >= MIN_DISPLAYS_TO_PICK);
 
@@ -32,7 +31,7 @@
       return "live-path-muted";
     }
 
-    return "live-path-accent";
+    return "live-path-bare";
   });
 
   const sharedDisplayName = $derived(
@@ -73,14 +72,19 @@
     {column}
     glyphSize={GLYPH_SIZE}
     isMuted={view.isMuted}
-    kind={GlyphButtonKind.ACCENT}
+    kind={GlyphButtonKind.BARE}
     label={micLabel}
     onpress={() => sendAction({ kind: PillActionKind.MUTE })}
     part={PillPart.MIC}
     toolTip={micLabel}
   >
     {#snippet icon()}
-      <MorphIcon class={micFill} isSecond={view.isMuted} pathData={micPathData} size={GLYPH_SIZE} />
+      <grid>
+        <PillIcon class={micFill} icon={PillIconShape.MICROPHONE} size={GLYPH_SIZE} />
+        {#if view.isMuted}
+          <PillIcon class={micFill} icon={PillIconShape.SLASH} size={GLYPH_SIZE} />
+        {/if}
+      </grid>
     {/snippet}
   </GlyphButton>
 {/snippet}
@@ -95,46 +99,68 @@
   <grid class="face folded" class:live-face-hidden={!collapse.isCollapsed} class:live-face-shown={collapse.isCollapsed}>
     <border class="orb"></border>
   </grid>
-  <grid style:width="{PILL_WIDTH}px" class="face unfolded" class:live-face-hidden={collapse.isCollapsed} class:live-face-shown={!collapse.isCollapsed}>
-    <GlyphButton
-      column={0}
-      flyout={shareFlyout}
-      glyph={Glyph.DISPLAY}
-      glyphSize={GLYPH_SIZE}
-      isHitTestVisible={hasDisplayPicker}
-      kind={GlyphButtonKind.ROUND}
-      label="Share"
-      part={PillPart.SHARE}
-      toolTip={shareToolTip}
-    />
-    <PillStatus />
-    {@render micButton(2)}
-    <GlyphButton
-      column={3}
-      flyout={gearFlyout}
-      glyph={Glyph.GEAR}
-      glyphSize={GLYPH_SIZE}
-      kind={GlyphButtonKind.ROUND}
-      label="Settings"
-      part={PillPart.GEAR}
-      toolTip="Settings"
-    />
-    <GlyphButton
-      column={4}
-      glyph={Glyph.CLOSE}
-      glyphSize={GLYPH_SIZE}
-      kind={GlyphButtonKind.ROUND}
-      label="End (Win+C)"
-      onpress={() => sendAction({ kind: PillActionKind.END })}
-      part={PillPart.END}
-      toolTip="End (Win+C)"
-    />
-    <border class="fold-room"></border>
+  <grid>
+    <grid style:width="{PILL_WIDTH}px" class="face unfolded" class:live-face-hidden={collapse.isCollapsed} class:live-face-shown={!collapse.isCollapsed}>
+      <!-- Each button sits in a slot that carries its column -->
+      <grid style:grid-column="1" class="slot">
+        <GlyphButton
+          column={0}
+          flyout={gearFlyout}
+          glyphSize={GLYPH_SIZE}
+          kind={GlyphButtonKind.BARE}
+          label="Settings"
+          part={PillPart.GEAR}
+          toolTip="Settings"
+        >
+          {#snippet icon()}
+            <PillIcon class="live-path-bare" icon={PillIconShape.GEAR} size={GLYPH_SIZE} />
+          {/snippet}
+        </GlyphButton>
+      </grid>
+      <grid style:grid-column="2" class="slot">
+        <GlyphButton
+          column={0}
+          flyout={shareFlyout}
+          glyphSize={GLYPH_SIZE}
+          isHitTestVisible={hasDisplayPicker}
+          kind={GlyphButtonKind.BARE}
+          label="Share"
+          part={PillPart.SHARE}
+          toolTip={shareToolTip}
+        >
+          {#snippet icon()}
+            <PillIcon class="live-path-bare" icon={PillIconShape.MONITOR} size={GLYPH_SIZE} />
+          {/snippet}
+        </GlyphButton>
+      </grid>
+      <PillStatus />
+      <grid style:grid-column="4" class="slot">
+        {@render micButton(0)}
+      </grid>
+      <grid style:grid-column="5" class="slot">
+        <GlyphButton
+          column={0}
+          glyphSize={GLYPH_SIZE}
+          kind={GlyphButtonKind.BARE}
+          label="End (Win+C)"
+          onpress={() => sendAction({ kind: PillActionKind.END })}
+          part={PillPart.END}
+          toolTip="End (Win+C)"
+        >
+          {#snippet icon()}
+            <PillIcon class="live-path-bare" icon={PillIconShape.CLOSE} size={GLYPH_SIZE} />
+          {/snippet}
+        </GlyphButton>
+      </grid>
+      <border class="fold-room"></border>
+    </grid>
   </grid>
   <FoldControl glyphSize={GLYPH_SIZE} />
 </grid>
 
 <style>
+  /* Clipped to the capsule by Glow's .glow-and-pill, so the buttons are uncovered from the left as it
+     widens and slide back under the edge as it narrows. Flyouts open in their own popup. */
   .pill {
     display: grid;
     height: 76px;
@@ -148,8 +174,9 @@
     column-gap: 12px;
   }
 
+  /* The row keeps its places; the capsule it sits in (Glow.svelte's container) covers and uncovers it */
   .unfolded {
-    grid-template-columns: auto 1fr auto auto auto auto;
+    grid-template-columns: auto auto 1fr auto auto auto;
   }
 
   /* As wide as the capsule is tall, which makes it a circle */
@@ -170,5 +197,9 @@
 
   .fold-room {
     grid-column: 6;
+  }
+
+  .slot {
+    align-self: center;
   }
 </style>

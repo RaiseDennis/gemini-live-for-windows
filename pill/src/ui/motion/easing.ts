@@ -160,3 +160,7 @@ export const emphasized = cubicBezier({
 
 export const easeOut = cubicBezier(EASE_OUT_CURVE);
 export const EASE_OUT_CSS = cssOf(EASE_OUT_CURVE);
+
+// The curve the capsule glides on as it folds and unfolds; the card above it folds on the same one,
+// so the two move as one
+export const CAPSULE_EASING = EASE_OUT_CSS;
