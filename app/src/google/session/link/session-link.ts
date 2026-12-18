@@ -98,6 +98,8 @@ export function createSessionLink({
       return clients.count > 0;
     },
     onExtensionLinkChanged: linkEmitter.subscribe,
+    // The active tab of each linked browser and the text it shows now (page-text.ts picks the one in front)
+    readActiveTabs: () => clients.readActiveTabs(),
     // Dev: a new build is in the extension's folder; the connected extensions reload into it
     requestExtensionUpdate: () => clients.requestUpdateCheck(),
     start: server.start,

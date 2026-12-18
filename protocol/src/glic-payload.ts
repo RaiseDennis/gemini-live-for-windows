@@ -2,12 +2,25 @@
 // checks them with the same schemas. As-const rather than an enum, so the app can import it.
 import { z } from "./zod.ts";
 
+// The text a browser tab shows, as the browser extension reads it from the page itself
+export const pageTextSchema = z.object({
+  url: z.string(),
+  title: z.string(),
+  text: z.string()
+});
+export type PageText = z.infer<typeof pageTextSchema>;
+
 // A picture for Gemini; data is base64
 export const pictureSchema = z.object({
   data: z.string(),
   mimeType: z.string(),
   width: z.number().int(),
-  height: z.number().int()
+  height: z.number().int(),
+  // The title of the window in front when it was taken; Glic labels the frame's tab with it
+  title: z.string().optional(),
+  // The text of the browser tab in that window, read together with this picture; none when the
+  // window is no browser tab the extension reads, or the text did not come in time
+  page: pageTextSchema.optional()
 });
 export type Picture = z.infer<typeof pictureSchema>;
 

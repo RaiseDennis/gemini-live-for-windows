@@ -38,11 +38,14 @@ export default defineConfig({
     // token, wherever the browser installed this extension from.
     // storage and management: an install keeps its id and claim, and turns itself off once the user
     // has added the extension to another browser (src/lib/instance.ts).
-    permissions: ["cookies", "alarms", "nativeMessaging", "storage", "management"],
-    // Both schemes: Chrome derives a cookie's access URL from its Secure flag, so cookies.getAll
-    // only returns Google's non-Secure session cookies (SID, HSID, APISID) with an http:// grant.
-    // An https-only grant silently drops them and the jar signs the app in as signed-out.
-    host_permissions: ["*://*.google.com/*"],
+    // scripting: reads the text the active tab shows, which the app hands Gemini with its picture
+    // of the screen (src/lib/page-text.ts).
+    permissions: ["cookies", "alarms", "nativeMessaging", "storage", "management", "scripting"],
+    // Every site, for the active tab's text and its address and title. Both schemes, for the cookies
+    // too: Chrome derives a cookie's access URL from its Secure flag, so cookies.getAll only returns
+    // Google's non-Secure session cookies (SID, HSID, APISID) with an http:// grant. An https-only
+    // grant silently drops them and the jar signs the app in as signed-out.
+    host_permissions: ["*://*/*"],
     icons: {
       [ICON_SIZE_SMALL]: "icon/16.png",
       [ICON_SIZE_MEDIUM]: "icon/48.png",

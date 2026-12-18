@@ -3,6 +3,7 @@ import { z } from "@gemini-live/protocol/zod";
 import type { GlicCommands } from "@/google/glic/glic-commands.ts";
 import { type GlicHostEvent, GlicHostEventKind } from "@/google/glic/glic-events.ts";
 import type { GlicState } from "@/google/glic/glic-state.ts";
+import type { ToolSlot } from "@/google/glic/glic-tools.ts";
 import type { GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { GlicSession } from "@/google/glic/session/glic-session.ts";
 import type { Logger } from "@/google/ports.ts";
@@ -11,13 +12,17 @@ import {
   GlicMessage,
   glicStateSchema,
   GlicState as PageState,
+  toolRequestSchema,
   transcriptLineSchema
 } from "@/google/protocols/glic.ts";
 import type { SessionSource } from "@/google/session/link/session-link.ts";
 import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 
+import { captionLogLine } from "./caption-log.ts";
 import { createGlicRecovery } from "./glic-recovery.ts";
+import type { FrameKeeper } from "./last-frame.ts";
 
 function onBooted({
   state,
@@ -53,6 +58,8 @@ export function registerGlicPageMessages({
   session,
   events,
   view,
+  keepFrame,
+  tools,
   link,
   log,
   now
@@ -60,10 +67,13 @@ export function registerGlicPageMessages({
   state: GlicState;
   webHost: GlicWebHost;
   commands: GlicCommands;
+  tools: ToolSlot;
   session: GlicSession;
   link: SessionSource;
   events: ReturnType<typeof createEmitter<GlicHostEvent>>;
   view: SharedView;
+  // Keeps a copy of each frame Gemini gets (keepLastFrame in the app's data folder)
+  keepFrame: FrameKeeper;
   log: Logger;
   now: () => number;
 }) {
@@ -114,6 +124,7 @@ export function registerGlicPageMessages({
       return;
     }
 
+    log.write(captionLogLine(parsed.data));
     events.emit({
       kind: GlicHostEventKind.CAPTION,
       text: parsed.data.text,
@@ -128,6 +139,25 @@ export function registerGlicPageMessages({
     const parsed = z.string().nullable().safeParse(message.data);
     recovery.onPageError(parsed.success ? parsed.data : null);
   });
-  messenger.onMessage(GlicMessage.CAPTURE, () => view.capture());
-  messenger.onMessage(GlicMessage.READ, () => view.read());
+  // Answered with its own message, not this request's reply: a Home switch outlasts the timeout
+  messenger.onMessage(GlicMessage.CALL_TOOL, async message => {
+    const parsed = toolRequestSchema.safeParse(message.data);
+    if (!parsed.success) {
+      return;
+    }
+
+    const { id, ...call } = parsed.data;
+    log.write(`glic: tool call ${call.name} ${call.args}`);
+    const result = await tools.run(call).catch((error: unknown) => ({ error: errorMessage(error) }));
+    await commands.sendToolResult({
+      id,
+      result
+    });
+  });
+  messenger.onMessage(GlicMessage.CAPTURE, async () => {
+    const picture = await view.capture();
+    // Not awaited: the copy on disk must never hold the frame back from Glic's 2 s wait
+    void keepFrame(picture);
+    return picture;
+  });
 }

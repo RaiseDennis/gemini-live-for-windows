@@ -1,3 +1,4 @@
+import { pageTextSchema } from "./glic-payload.ts";
 import { z } from "./zod.ts";
 
 export const NATIVE_HOST_NAME = "com.avi12.gemini_live";
@@ -16,7 +17,10 @@ export const LinkMessage = {
   // answer is an InstanceVerdict
   INSTANCE: "instance",
   // App to extension: the user added the extension to another browser since; this one turns itself off
-  RETIRE: "retire"
+  RETIRE: "retire",
+  // App to extension: the text the active tab of the browser's last focused window shows now; the
+  // answer is an ActiveTabText, or null when the tab cannot be read (a browser page, the store)
+  PAGE_TEXT: "pageText"
 } as const;
 export type LinkMessage = (typeof LinkMessage)[keyof typeof LinkMessage];
 
@@ -60,6 +64,11 @@ export const linkInfoSchema = z.object({
 
 export type LinkInfo = z.infer<typeof linkInfoSchema>;
 
+// The active tab's text, and whether its browser window has the focus: the app hands it to Gemini
+// only while that window is the one in front
+export const activeTabTextSchema = pageTextSchema.extend({ isFocused: z.boolean() });
+export type ActiveTabText = z.infer<typeof activeTabTextSchema>;
+
 export interface LinkProtocolMap {
   [LinkMessage.HELLO](token: string): void;
   [LinkMessage.QUERY](): unknown;
@@ -69,6 +78,7 @@ export interface LinkProtocolMap {
   [LinkMessage.CHECK_UPDATE](): void;
   [LinkMessage.INSTANCE](instance: ExtensionInstance): InstanceVerdict;
   [LinkMessage.RETIRE](): void;
+  [LinkMessage.PAGE_TEXT](): ActiveTabText | null;
 }
 
 export interface NativeProtocolMap {

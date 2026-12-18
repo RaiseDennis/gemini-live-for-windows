@@ -22,28 +22,32 @@
 
 import { installBootstrap } from "@/glic/host/bootstrap";
 import { createGlicHost } from "@/glic/host/glic_host";
+import { appToolCalls } from "@/glic/host/tool_calls";
 import { appReports } from "@/glic/live/app_reports";
 import { createLiveControl } from "@/glic/live/live_control";
+import { enableFullDuplex } from "@/glic/live/live_flags";
 import { muteTones } from "@/glic/live/tone_gate";
+import { gateVoice } from "@/glic/live/voice_gate";
 import { installDesktopMic } from "@/glic/mic/desktop_mic";
 import { keepPageVisible, pageSays, Phrase } from "@/glic/page/glic_page";
 import { submitAndRead } from "@/glic/page/text_action";
 import { readCaptions } from "@/glic/transcript/captions";
 import { tapLiveTranscript } from "@/glic/transcript/live_wire";
-import { transcriptRelay } from "@/glic/transcript/transcript";
+import { transcriptRelay, type Utterance } from "@/glic/transcript/transcript";
 import type { Installation } from "@/shared/installation";
-import { BridgeKind, takeOverPage } from "@/shared/page_bridge";
+import { BridgeKind, installPageBridge } from "@/shared/page_bridge";
 import { connectToApp } from "@/shared/webview_transport";
 
 import { type GlicHandover, readGlicHandover } from "./glic_handover";
 import {
+  Direction,
   ErrorMessage,
   GlicMessage,
   type GlicProtocolMap,
+  hushedSchema,
   microphoneIdSchema,
   mutedSchema,
   pictureReplySchema,
-  screenViewReplySchema,
   State
 } from "./glic_protocol";
 
@@ -71,6 +75,19 @@ function installGlicBridge({ installation, handover }: { installation: Installat
     installation,
     handover: handover.tones
   });
+  const voice = gateVoice({
+    installation,
+    handover: handover.voice
+  });
+  const callTool = appToolCalls({
+    app,
+    installation
+  });
+
+  const fullDuplex = enableFullDuplex({
+    installation,
+    report: text => reports.diagnostic(`full duplex: ${text}`)
+  });
 
   const mic = installDesktopMic({
     installation,
@@ -86,12 +103,15 @@ function installGlicBridge({ installation, handover }: { installation: Installat
           .sendMessage(GlicMessage.CAPTURE)
           .then(reply => pictureReplySchema.parse(reply))
           .catch(() => null),
-      read: () =>
-        app
-          .sendMessage(GlicMessage.READ)
-          .then(reply => screenViewReplySchema.parse(reply))
-          .catch(() => null),
-      onClosePanel: () => reports.state(State.IDLE)
+      onClosePanel: () => reports.state(State.IDLE),
+      onLateFrame: text => reports.diagnostic(text),
+      onPageText: text => reports.diagnostic(text),
+      // The app runs the tool against the user's Home and the model reads the result back, so
+      // Gemini itself says what happened. A truthy result is sent back as the function response
+      callTool(call) {
+        reports.diagnostic(`tool call: ${call.name} ${call.args}`);
+        return callTool(call);
+      }
     },
     handover: handover.host
   });
@@ -100,7 +120,10 @@ function installGlicBridge({ installation, handover }: { installation: Installat
     installation,
     host: glic.host,
     events: {
-      onBooted: () => reports.booted(),
+      onBooted() {
+        reports.booted();
+        fullDuplex.replay();
+      },
       onFailed: () => reports.startFailure(ErrorMessage.PAGE_DID_NOT_START)
     },
     handover: handover.boot
@@ -126,11 +149,28 @@ function installGlicBridge({ installation, handover }: { installation: Installat
     send: line => reports.transcript(line),
     handover: handover.transcript
   });
+  // The first words of each user turn send the screen at once: Glic files a frame with whatever is
+  // under way when it lands, and the regular nudge could leave the newest picture just outside the
+  // question, so Gemini answered from the one before
+  let lastUserLine = -1;
+  function relayLine({ index, utterance }: { index: number; utterance: Utterance }) {
+    const isNewUserLine = utterance.direction === Direction.USER && index !== lastUserLine;
+    if (isNewUserLine) {
+      lastUserLine = index;
+      glic.refreshScreenNow(Date.now());
+    }
+
+    transcript.relay(index, utterance);
+  }
+
   const wire = tapLiveTranscript({
     installation,
     relay(index, utterance) {
       if (live.isActive()) {
-        transcript.relay(index, utterance);
+        relayLine({
+          index,
+          utterance
+        });
       }
     },
     handover: handover.wire
@@ -143,7 +183,10 @@ function installGlicBridge({ installation, handover }: { installation: Installat
     }
 
     for (const [index, utterance] of readCaptions().entries()) {
-      transcript.relay(index, utterance);
+      relayLine({
+        index,
+        utterance
+      });
     }
   }
 
@@ -171,9 +214,11 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   app.onMessage(GlicMessage.SET_MIC, ({ data }) => mic.setMic(microphoneIdSchema.parse(data)));
   app.onMessage(GlicMessage.BEGIN_ACTION, () => live.beginAction());
   app.onMessage(GlicMessage.SUBMIT_AND_READ, () => submitAndRead());
+  app.onMessage(GlicMessage.HUSH_VOICE, ({ data }) => voice.setHushed(hushedSchema.parse(data)));
 
   return () => ({
     tones: tones.handOver(),
+    voice: voice.handOver(),
     mic: mic.handOver(),
     host: glic.handOver(),
     boot: boot.handOver(),
@@ -184,12 +229,14 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   });
 }
 
-const page = takeOverPage(BridgeKind.GLIC);
-if (page) {
-  page.publish(
+installPageBridge({
+  kind: BridgeKind.GLIC,
+  install: ({ installation, handover, rebuilt }) =>
     installGlicBridge({
-      installation: page.installation,
-      handover: readGlicHandover(page.handover)
+      installation,
+      handover: readGlicHandover({
+        handover,
+        rebuilt
+      })
     })
-  );
-}
+});

@@ -1,5 +1,6 @@
 import { defineMessaging, type Messenger } from "@gemini-live/messaging";
 import {
+  activeTabTextSchema,
   type BrowserCookie,
   browserCookiesSchema,
   extensionInstanceSchema,
@@ -115,6 +116,17 @@ async function queryCookies({
     });
   } catch (error) {
     log.write(`session link query: ${errorMessage(error)}`);
+  }
+}
+
+// The active tab of the client's browser with the text it shows; none when the browser cannot read
+// it (its own pages) or its extension predates the question. Asked once per frame, so never logged
+async function readActiveTab(client: Client) {
+  try {
+    const parsed = activeTabTextSchema.safeParse(await client.sendMessage(LinkMessage.PAGE_TEXT));
+    return parsed.success ? [parsed.data] : [];
+  } catch {
+    return [];
   }
 }
 
@@ -332,6 +344,12 @@ export function createLinkClients({
     requestUpdateCheck: () => sendAll(LinkMessage.CHECK_UPDATE),
     requestCookies() {
       void queryAll();
+    },
+    // The active tab of every browser that serves, with its text, as each answers
+    async readActiveTabs() {
+      const serving = [...clients].filter(client => !retired.has(client));
+      const answers = await Promise.all(serving.map(readActiveTab));
+      return answers.flat();
     },
     clear() {
       clients.clear();

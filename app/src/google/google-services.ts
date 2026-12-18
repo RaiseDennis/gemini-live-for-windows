@@ -7,11 +7,13 @@ import { createEmitter } from "@/lib/emitter.ts";
 
 import { createGoogleEngine } from "./engine/google-engine.ts";
 import { createGlicHost } from "./glic/glic-host.ts";
+import { keepLastFrame } from "./glic/page/last-frame.ts";
 import { createHomeHost } from "./home/home-host.ts";
 import type { LinkPublisher, Logger, MediaPort, SecretSealer } from "./ports.ts";
 import { createSessionStore, SESSION_FILE } from "./session/cookies.ts";
 import type { SessionStore } from "./session/cookies.ts";
 import { CLAIM_FILE, createClaimFile } from "./session/link/extension-claims.ts";
+import { createPageTextReader } from "./session/link/page-text.ts";
 import { createSessionLink } from "./session/link/session-link.ts";
 import type { SessionSource } from "./session/link/session-link.ts";
 import { createSessionHub } from "./session/session-hub.ts";
@@ -108,6 +110,11 @@ async function createPages({
     link,
     store,
     view,
+    keepFrame: picture =>
+      keepLastFrame({
+        picture,
+        dataDir: parts.dataDir
+      }),
     log,
     now,
     isDebugging
@@ -176,6 +183,7 @@ export async function createGoogleServices({
   });
   const view = createSharedView({
     media,
+    pageText: createPageTextReader({ readActiveTabs: link.readActiveTabs }),
     monitor,
     log
   });

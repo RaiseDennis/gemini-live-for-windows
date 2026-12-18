@@ -5,6 +5,7 @@ import { z } from "@gemini-live/protocol/zod";
 import { collectCookies } from "@/lib/google-cookies";
 import { readInstance, retire } from "@/lib/instance";
 import { readLinkInfo } from "@/lib/native-host";
+import { readActiveTabText } from "@/lib/page-text";
 import { ReconnectController } from "@/lib/reconnect";
 import { rotateGoogleSession } from "@/lib/refresh";
 import { reloadIfUpdated } from "@/lib/self-update";
@@ -207,6 +208,12 @@ function open({ link, info }: { link: Link; info: LinkInfo }) {
     });
     // The app pings every ~20 s; the reply is the keepalive that holds this service worker awake.
     messenger.onMessage(LinkMessage.PING, () => requireTrusted(link));
+    // The app is about to hand Gemini a picture of the screen: the text the active tab shows, which
+    // the app passes on only while this browser's window is the one in front
+    messenger.onMessage(LinkMessage.PAGE_TEXT, () => {
+      requireTrusted(link);
+      return readActiveTabText();
+    });
     // The app put a new build in this extension's folder (dev): reload into it now rather than at
     // the next alarm. The browser's pages stay as they are; only this worker restarts.
     messenger.onMessage(LinkMessage.CHECK_UPDATE, async () => {
