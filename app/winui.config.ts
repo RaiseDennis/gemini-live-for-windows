@@ -1,7 +1,8 @@
 import path from "node:path";
 
 import { PageScriptName } from "@gemini-live/protocol/page-scripts";
-import { defineConfig } from "winui-svelte/config";
+import { z } from "@gemini-live/protocol/zod";
+import { defineConfig, ThreadFormat } from "winui-svelte/config";
 
 import { BRIDGE_BUILDS, BRIDGES_OUT_DIR } from "../bridge/vite-builds.ts";
 import { EXTENSION_DEV_BUILD } from "../extension/scripts/dev-build.ts";
@@ -16,6 +17,15 @@ import { WorkerEntry } from "./src/wiring/dev/worker-entries.ts";
 const PROJECT_ROOT = import.meta.dirname;
 const SRC = path.join(PROJECT_ROOT, "src");
 
+// How the threads ship, set by scripts/install.ps1: a dev install ships them in the runner format too, so a
+// `bun run dev` started while the app already runs takes its threads over in place; a release (and any
+// build that does not say) ships the plain bundle
+const THREAD_FORMAT_VARIABLE = "GEMINI_LIVE_THREAD_FORMAT";
+const threadFormat = z
+  .enum(Object.values(ThreadFormat))
+  .catch(ThreadFormat.BUNDLE)
+  .parse(process.env[THREAD_FORMAT_VARIABLE]);
+
 // main.js (the background entrypoint) starts the app, window.js is the UI thread (it carries the pill, the overlays and the
 // Google pages), host.js is the browsers' native messaging host, audio-worker.js is the audio
 // thread each conversation starts, uia-worker.js is the thread that reads another window's text,
@@ -27,6 +37,7 @@ export default defineConfig({
     description: "Gemini Live for Windows"
   },
   build: {
+    threadFormat,
     entries: {
       window: path.join(SRC, "window.ts"),
       host: path.join(SRC, "host.ts"),
