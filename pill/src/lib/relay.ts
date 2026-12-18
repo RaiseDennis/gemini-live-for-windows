@@ -15,7 +15,7 @@ function reportRelayProblem(reason: string) {
   process.stderr.write(`relay: ${reason}\n`);
 }
 
-export function startWindowsAppSdk() {
+function startWindowsAppSdk() {
   try {
     initWindowsAppSdk(WINDOWS_APP_SDK_VERSION);
   } catch (error) {

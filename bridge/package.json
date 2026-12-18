@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
-    "esbuild": "^0.28.2",
-    "tsrs": "7.1.0-beta.tsrs4"
+    "tsrs": "7.1.0-beta.tsrs4",
+    "vite": "link:../../winui-svelte/node_modules/vite"
   }
 }

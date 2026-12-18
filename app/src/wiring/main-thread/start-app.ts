@@ -1,4 +1,3 @@
-import { readPillDevMarker } from "@gemini-live/protocol/pill-dev";
 import { roInitialize } from "@microsoft/dynwinrt";
 
 import { claimInstance } from "@/core/instance/instance.ts";
@@ -11,7 +10,6 @@ import { readPackagedKind } from "@/entry/activation/packaged-activation.ts";
 import { KeySource, serveKeyTriggers } from "@/entry/activation/protocol.ts";
 import { ensureDpiAware } from "@/entry/dpi.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { withDevBuilds } from "@/wiring/dev/dev-builds.ts";
 import { describeSwap, onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { buildController } from "@/wiring/main-thread/controller/build-controller.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
@@ -42,11 +40,7 @@ function rebuildOnDevSwap(controller: ReturnType<typeof buildController>) {
 // The whole app: the first copy claims the single-instance pipe (a later copy hands over its press
 // and leaves), the main thread builds the pill controller over the devices, and the UI worker is
 // started with the other ends of its links
-export async function startApp({ files: shipped }: { files: ShippedFiles }) {
-  const files = withDevBuilds({
-    files: shipped,
-    marker: readPillDevMarker()
-  });
+export async function startApp({ files }: { files: ShippedFiles }) {
   keepRunningOnUnhandledErrors();
   ensureDpiAware();
   const relay = createTriggerRelay({ log: writeLog });

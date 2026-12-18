@@ -1,37 +1,32 @@
 import path from "node:path";
 
-import { removePillDevMarker, writePillDevMarker } from "@gemini-live/protocol/pill-dev";
+import { startDev } from "winui-svelte/dev";
 
 import { report } from "#dev/report.ts";
 import { PILL_ROOT } from "#dev/window/module-server.ts";
 
-import { startDevBuilds } from "./dev-builds.ts";
+import { startExtensionBuilds } from "./extension-builds.ts";
 
-const ATTACH_MODULE = path.join(import.meta.dirname, "attach.ts");
-const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK"] as const;
-const KEEP_ALIVE_MILLISECONDS = 60_000;
+const REPO_ROOT = path.resolve(PILL_ROOT, "..");
+const APP_ROOT = path.join(REPO_ROOT, "app");
+const VITE_CONFIG_FILE = "vite.config.ts";
 
-// While this runs, the installed app starts its pill from this repo's module server: the marker
-// is what it looks for, and it is gone again the moment this ends
-export function runWatchApp() {
-  const repoRoot = path.resolve(PILL_ROOT, "..");
-  writePillDevMarker({
-    marker: {
-      pillDevEntry: ATTACH_MODULE,
-      repoRoot,
-      pid: process.pid
-    }
-  });
-  const stopBuilds = startDevBuilds(repoRoot);
-  process.on("exit", () => {
-    stopBuilds();
-    removePillDevMarker();
-  });
-  for (const signal of STOP_SIGNALS) {
-    process.on(signal, () => process.exit(0));
+// `bun run dev` against the installed app, which Windows starts (Win+C), so nothing here launches it:
+// winui-svelte's attached dev run serves the app's threads (`dev.threads` in app/winui.config.ts) over
+// a named pipe and publishes them, with the page bridges' builds (`dev.builds`), to the app's dev run
+// file, and the app loads its threads from there the next time it starts. Ctrl+C ends the run and
+// removes the file, and the app goes back to its bundle when it next starts.
+export async function runWatchApp() {
+  const stopExtensionBuilds = startExtensionBuilds(REPO_ROOT);
+  report(`the app loads its threads, the pill's included, from ${APP_ROOT} when it next starts; press Win+C`);
+  report("saved files swap in place, bridges swap into their live pages, the extension into the browsers");
+  try {
+    return await startDev({
+      root: APP_ROOT,
+      attach: true,
+      configFile: path.join(APP_ROOT, VITE_CONFIG_FILE)
+    });
+  } finally {
+    stopExtensionBuilds();
   }
-
-  report(`the installed app now loads the pill from ${path.join(PILL_ROOT, "src")}; press Win+C to open it`);
-  report("saved bridges swap into their live pages, and a saved extension reloads itself");
-  return new Promise<number>(() => setInterval(() => undefined, KEEP_ALIVE_MILLISECONDS));
 }

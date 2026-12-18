@@ -8,8 +8,8 @@ export const PILL_ENTRY = "/src/mount.ts";
 const VITE_CONFIG_FILE = "vite.config.ts";
 
 // A module server for the package at `root`, configured by that package's own vite config, answering
-// on `port` to a window module runner. The root is the caller's to give, so the pill never reaches
-// into the packages that load their code through it (the app's UI and main threads).
+// on `port` to a window module runner: the mock's and the audit's pill window (dev-window.ts). The
+// installed app's threads are served by winui-svelte's attached dev run instead (attach/watch-app.ts).
 export function serveModules({ root, port }: { root: string; port: MessagePort }) {
   return startModuleServer({
     root,

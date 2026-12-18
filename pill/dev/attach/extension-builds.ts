@@ -4,11 +4,12 @@ import path from "node:path";
 
 import { report } from "#dev/report.ts";
 
-// The builds `bun run dev` keeps current for the installed app, which swaps each one in live: the page
-// bridges (page scripts in app/winui.config.ts), rebuilt by esbuild's own watcher, and the browser
-// extension (app/src/wiring/dev/dev-extension.ts), rebuilt with its dev build whenever one of its
-// source files is saved (it hands over only finished builds: extension/scripts/mirror-build.ts)
-const BRIDGE_BUILD_SCRIPT = path.join("bridge", "build.mjs");
+// The browser extension's dev build, which `bun run dev` keeps current beside winui-svelte's attached
+// dev run: WXT builds the extension with its own pipeline (entrypoints, manifest), which is no single
+// Vite config the dev run's `dev.builds` could watch, so it is rebuilt here whenever one of its source
+// files is saved. The installed app swaps each finished build in live (attachExtension in
+// app/src/wiring/dev/dev-extension.ts; the build hands over only finished builds:
+// extension/scripts/mirror-build.ts).
 const EXTENSION_FOLDER = "extension";
 const EXTENSION_SOURCES = path.join(EXTENSION_FOLDER, "src");
 // Saving several files at once makes one build
@@ -53,14 +54,8 @@ function createExtensionBuilder(repoRoot: string) {
   };
 }
 
-// Starts both builds; the returned function stops them (only the processes started here)
-export function startDevBuilds(repoRoot: string) {
-  const bridges = spawn(process.execPath, [path.join(repoRoot, BRIDGE_BUILD_SCRIPT), "--watch"], {
-    cwd: repoRoot,
-    stdio: ["ignore", "ignore", "inherit"]
-  });
-  bridges.on("error", error => report(`bridge watcher failed to start: ${error.message}`));
-
+// Builds the extension now and on every save; the returned function stops it (only the build started here)
+export function startExtensionBuilds(repoRoot: string) {
   const extension = createExtensionBuilder(repoRoot);
   extension.build();
   const pending: { timer: NodeJS.Timeout | undefined } = { timer: undefined };
@@ -72,7 +67,6 @@ export function startDevBuilds(repoRoot: string) {
   return () => {
     clearTimeout(pending.timer);
     watcher.close();
-    bridges.kill();
     extension.stop();
   };
 }

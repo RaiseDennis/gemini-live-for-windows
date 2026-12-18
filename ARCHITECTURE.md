@@ -245,7 +245,7 @@ _Four `MessageChannel`s join the two threads, one per concern, and each carries 
 
 ```mermaid
 flowchart LR
-  TS["bridge/**/*.ts"] -->|"build.mjs (esbuild)"| JS["bridge/dist/*.js"]
+  TS["bridge/**/*.ts"] -->|"build.mjs (Vite, vite-builds.ts)"| JS["bridge/dist/*.js"]
   App["app/ (build.ts)"] -->|"app/dist"| Layout["build/layout"]
   Pill["pill/ (with pill/fonts)"] --> App
   JS --> Layout

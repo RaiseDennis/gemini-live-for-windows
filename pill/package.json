@@ -12,8 +12,6 @@
   },
   "exports": {
     "./theme.css": "./src/ui/theme.css",
-    "./dev-modules": "./dev/attach/dev-modules.ts",
-    "./relay": "./src/lib/relay.ts",
     "./mount": {
       "types": "./mount.d.ts",
       "default": "./src/mount.ts"

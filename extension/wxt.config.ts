@@ -11,7 +11,7 @@ const ICON_SIZE_MEDIUM = 48;
 const ICON_SIZE_LARGE = 128;
 const BUILD_ID_RADIX = 36;
 
-// `bun run build:dev`, which `bun run dev` runs on every save (pill/dev/attach/dev-builds.ts)
+// `bun run build:dev`, which `bun run dev` runs on every save (pill/dev/attach/extension-builds.ts)
 const DEV_MODE = "development";
 
 const { version } = z
