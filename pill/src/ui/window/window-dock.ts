@@ -3,11 +3,21 @@ import { windowsDisplaySource } from "winui-svelte/devices/display";
 import { DockDisplay, WindowAnchor } from "winui-svelte/window";
 
 import { view } from "@/lib/view.svelte.ts";
+import { Motion } from "@/ui/motion/motion.ts";
 
 const DOCK_INSET = 6;
 
 /**
- * Docks the window in the bottom right corner of the display the pill is on, above other windows.
+ * Room below the pill's resting place, in device-independent pixels: the entrance rises from this far
+ * down and the exit sinks this far, so the window reaches that deep and the motion is never cut by its
+ * edge. The window sits this much lower, so the pill rests where it always did; at rest the room is
+ * clipped out (window-clip.svelte.ts), drawing nothing and taking no clicks.
+ */
+export const RISE_ROOM = Motion.PILL_RISE;
+
+/**
+ * Docks the window in the bottom right corner of the display the pill is on, above other windows, with
+ * its rise room (RISE_ROOM) reaching below the corner.
  *
  * @param handle - The window, once it exists.
  * @returns Whether it was docked: not before the window exists.
@@ -30,6 +40,11 @@ export function dockPillWindow(handle: WindowHandle | undefined) {
     anchor: WindowAnchor.bottomRight,
     inset: DOCK_INSET,
     display: DockDisplay.current
+  });
+  const { x, y } = handle.appWindow.position;
+  handle.appWindow.move({
+    x,
+    y: y + Math.round(RISE_ROOM * handle.scale)
   });
   handle.presenter.isAlwaysOnTop = true;
   return true;

@@ -13,13 +13,16 @@
   import { measureParts, PillPart, trackPart } from "@/ui/window/places.svelte.ts";
   import { themeRebuilds } from "@/ui/window/theme-rebuild.svelte.ts";
   import { clipToShownPart } from "@/ui/window/window-clip.svelte.ts";
-  import { dockPillWindow, followDisplayChanges } from "@/ui/window/window-dock.ts";
+  import { dockPillWindow, followDisplayChanges, RISE_ROOM } from "@/ui/window/window-dock.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { elementSize } from "winui-svelte";
   import { Window } from "winui-svelte/components";
   import type { WindowHandle } from "winui-svelte/components";
   import { enableElementAnimation } from "winui-svelte/element-animation";
   import { exitApplication, systemSettings } from "winui-svelte/window";
+
+  // The glow's room under the pill; the rise room (RISE_ROOM) reaches below it
+  const GLOW_BELOW = 8;
 
   enableElementAnimation();
   holdVoiceLevel();
@@ -123,7 +126,12 @@
     setPillWindow(handle);
   }}
 >
-  <grid class="root" {@attach content.attach} {@attach trackPart(PillPart.ROOT)}>
+  <grid
+    style:padding-bottom="{GLOW_BELOW + RISE_ROOM}px"
+    class="root"
+    {@attach content.attach}
+    {@attach trackPart(PillPart.ROOT)}
+  >
     {#key theme.epoch}
       {#if view.isShown && isDocked}
         <stack-panel
@@ -164,7 +172,6 @@
   .root {
     padding-top: 16px;
     padding-right: 18px;
-    padding-bottom: 8px;
     padding-left: 18px;
   }
 </style>
