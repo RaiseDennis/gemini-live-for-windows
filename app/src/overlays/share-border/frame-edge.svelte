@@ -47,15 +47,20 @@
     }
 
     // The strip only covers the display's edge, so the rest of the screen is never under this window
+    const strip = frameEdgeOf({
+      bounds,
+      edge,
+      thickness: Math.ceil(FRAME_THICKNESS * handle.scale)
+    });
     moveTwice({
       handle,
-      strip: frameEdgeOf({
-        bounds,
-        edge,
-        thickness: Math.ceil(FRAME_THICKNESS * handle.scale)
-      })
+      strip
     });
-    showWholeWindow(hwnd);
+    showWholeWindow({
+      hwnd,
+      width: strip.width,
+      height: strip.height
+    });
     shown.isReady = true;
   }
 
