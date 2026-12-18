@@ -56,6 +56,7 @@ export default defineConfig({
   // pill/dev runs beside the dev run): each settled rebuild is copied to the folder the browsers load it
   // from and swapped into its runner page (attachExtension)
   dev: {
+    configFile: "vite.config.ts",
     threads: {
       main: path.join("src", "wiring", "main-thread", "start-app.ts"),
       ui: path.join("src", "wiring", "ui-thread", "run-ui.ts")
