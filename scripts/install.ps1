@@ -101,9 +101,11 @@ if (-not $buildsOnly) {
     Get-Process GeminiLiveHost -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
-# A dev install ships the threads in the runner format too, so a later `bun run dev` takes the running app's
-# threads over in place; a release ships the plain bundle (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts)
-$env:GEMINI_LIVE_THREAD_FORMAT = if ($release) { 'bundle' } else { 'runner' }
+# How the threads ship (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts). A dev install is meant to ship the
+# runner format too, so a later `bun run dev` takes the running app's threads over in place; a runner-format app
+# cannot construct winui-svelte's dynamically imported bindings (the Google pages' WebView2) for now, so every
+# build ships the plain bundle
+$env:GEMINI_LIVE_THREAD_FORMAT = 'bundle'
 Invoke-Native 'app build' { bun run --cwd $root --filter '@gemini-live/app' build }
 New-Item -ItemType Directory $layout | Out-Null
 Copy-Item (Join-Path $root 'app\dist\*') $layout -Recurse -Force
