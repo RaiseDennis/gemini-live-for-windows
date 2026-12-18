@@ -32,6 +32,8 @@ interface Recorded {
     params: object;
   }[];
   answers: Map<string, unknown>;
+  // What a script run in the document returns, as JSON, by its code ("null" by default)
+  scriptResults: Map<string, string>;
 }
 
 interface Hooks {
@@ -52,7 +54,7 @@ function createFakeCore({
   hooks: Hooks;
   fromPage: (envelope: object) => void;
 }) {
-  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers } = recorded;
+  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers, scriptResults } = recorded;
   return {
     get source() {
       return hooks.source;
@@ -98,6 +100,7 @@ function createFakeCore({
     },
     async runScript(code) {
       ran.push(code);
+      return scriptResults.get(code) ?? "null";
     },
     blockRequests({ filter }) {
       blocked.push(filter);
@@ -128,9 +131,10 @@ function createFakeWebView() {
     blocked: [],
     cookies: [],
     devTools: [],
-    answers: new Map<string, unknown>()
+    answers: new Map<string, unknown>(),
+    scriptResults: new Map<string, string>()
   };
-  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers } = recorded;
+  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers, scriptResults } = recorded;
 
   // The page speaks: one envelope, as WebMessageReceived delivers it
   function fromPage(envelope: object) {
@@ -153,6 +157,7 @@ function createFakeWebView() {
     cookies,
     devTools,
     answers,
+    scriptResults,
     fromPage,
     get reloads() {
       return hooks.reloads;

@@ -47,8 +47,8 @@ export interface WebViewCore {
   onNavigation(isAllowed: (uri: string) => boolean): void;
   // Sets the script every new document runs at its start, replacing the one set before
   injectScript(code: string): Promise<void>;
-  // Runs a script in the document loaded now
-  runScript(code: string): Promise<void>;
+  // Runs a script in the document loaded now; its last expression's value, as JSON
+  runScript(code: string): Promise<string>;
   // Answers every request matching the filter with an empty 204 while shouldBlock allows it
   blockRequests(options: BlockRequestsOptions): void;
   setCookies(cookies: readonly BrowserCookie[]): void;

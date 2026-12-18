@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -8,6 +9,13 @@ const SCREEN_CAPTURE_WORKER_FILE = "screen-capture-worker.js";
 const CAMERA_WORKER_FILE = "camera-worker.js";
 const BRIDGES_FOLDER = "bridges";
 const EXTENSION_FOLDER = "extension";
+
+// The folder the build ships into, seen from the entry: the entry itself sits in it once bundled, and
+// beside it (app/dist) when it runs from source
+export function shippedDirectory({ entryDirectory }: { entryDirectory: string }) {
+  const isBundled = existsSync(path.join(entryDirectory, UI_WORKER_FILE));
+  return isBundled ? entryDirectory : path.join(entryDirectory, "..", "dist");
+}
 
 // Where the build puts what the app reads at run time, all beside the entry in the package layout
 export function shippedFiles({ directory }: { directory: string }) {

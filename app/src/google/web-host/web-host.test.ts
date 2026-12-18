@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 
 import { HomeMessage, type HomeProtocolMap } from "@/google/protocols/home.ts";
 
+import { READ_REPORT_SCRIPT } from "./bridge-swap.ts";
 import { createFakeWebViewFactory } from "./fake-web-view.ts";
 import { createWebHost, RecoveryFailure, type WebHostOptions } from "./web-host.ts";
 import { PermissionDecision, PermissionKind, ProcessFailureKind } from "./web-view-port.ts";
@@ -14,6 +15,7 @@ function setup(overrides: Partial<WebHostOptions> = {}) {
   const ready: string[] = [];
   const recovering: number[] = [];
   const failures: RecoveryFailure[] = [];
+  const lines: string[] = [];
   const host = createWebHost<HomeProtocolMap>({
     name: "test",
     factory,
@@ -23,7 +25,7 @@ function setup(overrides: Partial<WebHostOptions> = {}) {
     isNavigationAllowed: uri => uri.startsWith("https://"),
     decidePermission: () => PermissionDecision.ALLOW,
     log: {
-      write: () => undefined
+      write: line => lines.push(line)
     },
     now: () => 0,
     onCoreReady: core => ready.push(core.source),
@@ -36,7 +38,8 @@ function setup(overrides: Partial<WebHostOptions> = {}) {
     host,
     ready,
     recovering,
-    failures
+    failures,
+    lines
   };
 }
 
@@ -139,8 +142,41 @@ describe("swapping the bridge", () => {
     const view = factory.latest;
     assert.ok(view);
     assert.deepEqual(view.scripts, ["bridge();", "bridge2();"]);
-    assert.deepEqual(view.ran, ["bridge2();"]);
+    assert.ok(view.ran.includes("bridge2();"));
     assert.equal(view.reloads, 0);
+  });
+
+  test("a bridge that fails to install is logged, and the one the page had runs again", async () => {
+    const { host, factory, lines } = setup();
+    await host.ensureCore();
+    const view = factory.latest;
+    assert.ok(view);
+    view.scriptResults.set(
+      READ_REPORT_SCRIPT,
+      JSON.stringify({
+        isInstalled: false,
+        rebuilt: [],
+        error: "boom"
+      })
+    );
+    await host.swapBridge("bridge2();");
+    assert.deepEqual(view.scripts, ["bridge();", "bridge2();", "bridge();"]);
+    assert.ok(view.ran.includes("bridge();"));
+    assert.ok(lines.some(line => line.includes("failed to install (boom)")));
+  });
+
+  test("each handed-over part the new bridge started afresh is logged by name", async () => {
+    const { host, factory, lines } = setup();
+    await host.ensureCore();
+    factory.latest?.scriptResults.set(
+      READ_REPORT_SCRIPT,
+      JSON.stringify({
+        isInstalled: true,
+        rebuilt: ["host.adopted", "boot"]
+      })
+    );
+    await host.swapBridge("bridge2();");
+    assert.ok(lines.some(line => line.includes("host.adopted, boot")));
   });
 
   test("a control rebuilt after a swap starts with the swapped bridge", async () => {

@@ -7,11 +7,11 @@ import type { PillDevMarker } from "@gemini-live/protocol/pill-dev";
 import { z } from "@gemini-live/protocol/zod";
 
 import type { startApp } from "@/wiring/main-thread/start-app.ts";
-import type { startUi } from "@/wiring/ui-thread/start-ui.ts";
+import type { runUi } from "@/wiring/ui-thread/run-ui.ts";
 
 const DEV_MODULES_FILE = "dev-modules.ts";
 // The app's two threads, by the module each starts from, in the module server's root (app/)
-const START_UI_ENTRY = "/src/wiring/ui-thread/start-ui.ts";
+const RUN_UI_ENTRY = "/src/wiring/ui-thread/run-ui.ts";
 const START_APP_ENTRY = "/src/wiring/main-thread/start-app.ts";
 
 const devModulesSchema = z.looseObject({
@@ -44,12 +44,12 @@ function loadThreadModule<Exports>({ entry, bundled }: { entry: string; bundled:
   });
 }
 
-export async function loadStartUi() {
-  const module = await loadThreadModule<{ startUi: typeof startUi }>({
-    entry: START_UI_ENTRY,
-    bundled: () => import("@/wiring/ui-thread/start-ui.ts")
+export async function loadRunUi() {
+  const module = await loadThreadModule<{ runUi: typeof runUi }>({
+    entry: RUN_UI_ENTRY,
+    bundled: () => import("@/wiring/ui-thread/run-ui.ts")
   });
-  return module.startUi;
+  return module.runUi;
 }
 
 export async function loadStartApp() {

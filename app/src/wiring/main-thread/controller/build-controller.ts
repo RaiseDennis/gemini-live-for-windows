@@ -18,6 +18,7 @@ import { openPillLink } from "@/pill/host/host-link.ts";
 import { createPreviousApp } from "@/pill/host/previous-app.ts";
 import { createSettingsPort } from "@/pill/host/settings-port.ts";
 import type { PillDeps } from "@/pill/ports.ts";
+import { spawnWorker, WorkerSource } from "@/wiring/dev/dev-workers.ts";
 import {
   createDisplaysPort,
   createEnginesPort,
@@ -49,7 +50,11 @@ function buildControllerResources({ settings, installedVersion, files, channels,
       microphoneId: () => settings.microphoneId,
       audioWorkerUrl: files.audioWorkerUrl,
       uiaWorkerUrl: files.uiaWorkerUrl,
-      screenCaptureWorkerUrl: files.screenCaptureWorkerUrl,
+      spawnScreenCaptureWorker: () =>
+        spawnWorker({
+          url: files.screenCaptureWorkerUrl,
+          source: WorkerSource.SCREEN_CAPTURE
+        }),
       cameraWorkerUrl: files.cameraWorkerUrl
     }),
     google: connectGoogle({

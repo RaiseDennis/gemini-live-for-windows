@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { MessagePort } from "node:worker_threads";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
@@ -11,6 +12,7 @@ import { serveGoogle } from "@/google/remote/google-server.ts";
 import { createMedia } from "@/media/media.ts";
 import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { swapDevBuilds } from "@/wiring/dev/dev-swaps.ts";
+import { spawnWorker, WorkerSource } from "@/wiring/dev/dev-workers.ts";
 import { sealer } from "@/wiring/ui-thread/secret-sealer.ts";
 
 // The Google account's side: its hidden Gemini and Google Home pages are WebView2 controls, so they
@@ -50,7 +52,11 @@ export async function startGoogle({
     microphoneId: () => null,
     audioWorkerUrl,
     uiaWorkerUrl,
-    screenCaptureWorkerUrl,
+    spawnScreenCaptureWorker: () =>
+      spawnWorker({
+        url: screenCaptureWorkerUrl,
+        source: WorkerSource.SCREEN_CAPTURE
+      }),
     cameraWorkerUrl
   });
   const google = await createGoogleServices({
@@ -70,11 +76,12 @@ export async function startGoogle({
     log: logger
   });
   // A dev hot swap: the services and the link's handlers are made again by the newest code; the pages,
-  // the session link and the engines in use stay, so a Live call goes on
-  onDevSwap(() => {
+  // the session link and the engines in use stay, so a Live call goes on (see dev-hot-swap.ts for what
+  // takes new code in place and what does not yet)
+  onDevSwap(({ files }) => {
     server.reserve(google.rebuild());
     log(
-      "dev: rebuilt the Google services and their link's handlers; the Gemini and Home pages, the extension link and a Live call in progress are kept, and run the code they were made with until the app starts again"
+      `dev: swapped ${files.map(file => path.basename(file)).join(", ")}; rebuilt the Google services and their link's handlers. Top-level functions and class methods run the new code everywhere; functions made inside a factory at start (the pages' hosts, the session link, media, a Live call's engine) keep theirs`
     );
   });
   services.warmUp().catch((error: unknown) => log(`google warm-up: ${String(error)}`));

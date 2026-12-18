@@ -5,6 +5,7 @@ import { defineConfig } from "winui-svelte/config";
 import { copyBuildAssets } from "../scripts/copy-build-assets.ts";
 import { aliasPlugin } from "./alias.ts";
 import { nodeResolvePlugin } from "./node-resolve-plugin.ts";
+import { WorkerSource } from "./src/wiring/dev/dev-workers.ts";
 
 const PROJECT_ROOT = import.meta.dirname;
 const SRC = path.join(PROJECT_ROOT, "src");
@@ -23,10 +24,10 @@ export default defineConfig({
     entries: {
       window: path.join(SRC, "window.ts"),
       host: path.join(SRC, "host.ts"),
-      "audio-worker": path.join(SRC, "media", "audio", "audio-worker.ts"),
-      "uia-worker": path.join(SRC, "media", "screen-text", "uia-worker.ts"),
-      "screen-capture-worker": path.join(SRC, "media", "screen", "screen-capture-worker.ts"),
-      "camera-worker": path.join(SRC, "media", "camera", "camera-worker.ts")
+      "audio-worker": path.join(PROJECT_ROOT, WorkerSource.AUDIO),
+      "uia-worker": path.join(PROJECT_ROOT, WorkerSource.UIA),
+      "screen-capture-worker": path.join(PROJECT_ROOT, WorkerSource.SCREEN_CAPTURE),
+      "camera-worker": path.join(PROJECT_ROOT, WorkerSource.CAMERA)
     },
     outDirectory: "dist"
   },

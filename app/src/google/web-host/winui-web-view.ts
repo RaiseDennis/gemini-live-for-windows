@@ -187,9 +187,7 @@ function bindActions({
 
       injected.id = id;
     },
-    async runScript(code) {
-      await core.executeScriptAsync(code);
-    },
+    runScript: code => core.executeScriptAsync(code),
     blockRequests({ filter, shouldBlock }) {
       core.addWebResourceRequestedFilter(filter, bindings.resourceContext.All);
       core.onWebResourceRequested((_sender, args) => {

@@ -4,6 +4,7 @@ import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
 import type { Logger } from "@/google/ports.ts";
 import { toError } from "@/lib/error-message.ts";
 
+import { swapBridge } from "./bridge-swap.ts";
 import { CrashVerdict, createCrashGuard } from "./guards/crash-guard.ts";
 import { createSwitchableTransport } from "./transports.ts";
 import type { PermissionDecision, PermissionKind, WebViewCore, WebViewFactory } from "./web-view-port.ts";
@@ -198,24 +199,18 @@ export function createWebHost<TProtocolMap extends ProtocolMap>(options: WebHost
     return holder.core;
   }
 
-  // Dev: a rebuilt bridge goes into the page loaded now, which undoes the old one and carries on
-  // from its state, so nothing reloads; later documents and rebuilt controls get it at their start
-  async function swapBridge(code: string) {
-    holder.bridgeScript = code;
-    const { core } = holder;
-    if (!core) {
-      return;
-    }
-
-    await core.injectScript(code);
-    await core.runScript(code);
-    options.log.write(`${options.name}: bridge swapped in`);
-  }
-
   return {
     messenger,
     ensureCore,
-    swapBridge,
+    // Dev: a rebuilt bridge, swapped into the page loaded now (bridge-swap.ts)
+    swapBridge: (code: string) =>
+      swapBridge({
+        slot: holder,
+        core: holder.core,
+        code,
+        name: options.name,
+        log: options.log
+      }),
     get core() {
       return holder.core;
     }
