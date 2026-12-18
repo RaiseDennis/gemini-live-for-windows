@@ -87,12 +87,16 @@ export function setup({ saved = [] }: { saved?: BrowserCookie[] } = {}) {
       height: 5
     }),
     readScreenText: async () => undefined,
+    foregroundTitle: () => undefined,
     async openWebcam() {
       throw new Error("no camera");
     }
   };
   const view = createSharedView({
     media,
+    pageText: {
+      read: async () => undefined
+    },
     monitor: MONITOR,
     log: {
       write: () => undefined
@@ -104,6 +108,8 @@ export function setup({ saved = [] }: { saved?: BrowserCookie[] } = {}) {
     link,
     store,
     view,
+    // A test never writes into the real data folder
+    keepFrame: async () => undefined,
     log: {
       write: () => undefined
     },

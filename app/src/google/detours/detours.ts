@@ -4,7 +4,7 @@ import type { Logger } from "@/google/ports.ts";
 import type { SharedView } from "@/google/shared-view.ts";
 
 import { createDetourRunner } from "./detour-runner.ts";
-import { runLightsDetour } from "./lights-detour.ts";
+import { createLightsSwitch, type LightsRequest } from "./lights-detour.ts";
 import { webSearchPrompt } from "./screen-prompt.ts";
 import { appName } from "./spoken-intent.ts";
 import { runTextDetour, type TextTurnHost } from "./text-turn.ts";
@@ -43,6 +43,12 @@ export function createDetours({
   speech: SpeechRecord;
 }) {
   const runner = createDetourRunner(sink);
+  const lights = createLightsSwitch({
+    runner,
+    home,
+    sink,
+    log
+  });
   const text = {
     runner,
     host,
@@ -59,15 +65,8 @@ export function createDetours({
     get handledUtterance() {
       return runner.handledUtterance;
     },
-    runLights: ({ request, isOn }: { request: string; isOn: boolean }) =>
-      runLightsDetour({
-        request,
-        isOn,
-        runner,
-        home,
-        sink,
-        log
-      }),
+    runLights: (request: LightsRequest) => lights.runDetour(request),
+    lightsTool: (request: LightsRequest) => lights.runTool(request),
     runAppAction: (request: string) =>
       runTextDetour({
         ...text,

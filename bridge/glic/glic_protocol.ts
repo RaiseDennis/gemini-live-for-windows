@@ -1,8 +1,10 @@
 // Every message between the glic page's bridge and the app (GlicHost), as a protocol map keyed by
 // an enum. The app's side is app/src/google/protocols/glic.ts. What the app sends is checked with
 // the schemas here before the page uses it.
-import { type Picture, pictureSchema, type ScreenView, screenViewSchema } from "@gemini-live/protocol/glic-payload";
+import { type Picture, pictureSchema } from "@gemini-live/protocol/glic-payload";
 import { z } from "@gemini-live/protocol/zod";
+
+import { toolResultSchema } from "@/glic/host/home_tools";
 
 export enum GlicMessage {
   // app → page
@@ -13,14 +15,16 @@ export enum GlicMessage {
   SET_MIC = "setMic",
   BEGIN_ACTION = "beginAction",
   SUBMIT_AND_READ = "submitAndRead",
+  HUSH_VOICE = "hushVoice",
+  TOOL_RESULT = "toolResult",
   // page → app
+  CALL_TOOL = "callTool",
   BOOTED = "booted",
   READY = "ready",
   STATE = "state",
   TRANSCRIPT = "transcript",
   ERROR = "error",
   CAPTURE = "capture",
-  READ = "read",
   DIAGNOSTIC = "diagnostic"
 }
 
@@ -63,6 +67,20 @@ export interface TranscriptLine {
 }
 
 export const mutedSchema = z.boolean();
+export const hushedSchema = z.boolean();
+
+/** A declared tool the model picked, numbered so its result can come back as a separate message. */
+export interface ToolRequest {
+  id: number;
+  name: string;
+  args: string;
+}
+
+/** The app's answer to a ToolRequest; it runs as long as the tool takes, past any request timeout. */
+export const toolReplySchema = z.object({
+  id: z.number().int(),
+  result: toolResultSchema
+});
 /** The picked microphone's id; null is Windows' default. */
 export const microphoneIdSchema = z.string().nullable();
 
@@ -80,8 +98,6 @@ export interface TextAnswer {
   links: AnswerLink[];
 }
 
-export const screenViewReplySchema = screenViewSchema.nullable();
-
 export interface GlicProtocolMap {
   [GlicMessage.START](): void;
   [GlicMessage.STOP](): void;
@@ -92,6 +108,12 @@ export interface GlicProtocolMap {
   [GlicMessage.BEGIN_ACTION](): boolean;
   /** Submits the typed request; the answer and its links. */
   [GlicMessage.SUBMIT_AND_READ](): TextAnswer;
+  /** Silences (true) or restores (false) Gemini's voice; the session keeps running either way. */
+  [GlicMessage.HUSH_VOICE](hushed: boolean): void;
+  /** The result of a CALL_TOOL, by its id. */
+  [GlicMessage.TOOL_RESULT](reply: z.infer<typeof toolReplySchema>): void;
+  /** The model called a declared tool; the app runs it and answers with TOOL_RESULT. */
+  [GlicMessage.CALL_TOOL](request: ToolRequest): void;
 
   [GlicMessage.BOOTED](): void;
   [GlicMessage.READY](): void;
@@ -101,8 +123,6 @@ export interface GlicProtocolMap {
   [GlicMessage.ERROR](message: ErrorMessage): void;
   /** A picture of the shared screen or camera; null when there is none. */
   [GlicMessage.CAPTURE](): Picture | null;
-  /** An exact text copy of the window on the shared display; null when there is none. */
-  [GlicMessage.READ](): ScreenView | null;
   /** What the page found about itself, for the host's log. */
   [GlicMessage.DIAGNOSTIC](text: string): void;
 }

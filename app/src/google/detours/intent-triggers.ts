@@ -1,6 +1,7 @@
 import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
 
 import type { Detours, SpeechRecord } from "./detours.ts";
+import { type ReplyHush, ReplyVerdict } from "./reply-hush.ts";
 import { unescapeMarkdown } from "./screen-prompt.ts";
 import { classifyRefusal, classifyUtterance, IntentKind, type SpokenIntent } from "./spoken-intent.ts";
 
@@ -39,7 +40,15 @@ function runIntent({ detours, request, intent }: { detours: Detours; request: st
 
 // The user's request has stopped changing: if it plainly targets a Google app, the lights or the
 // web, handle it now
-function createSettledHandler({ detours, speech }: { detours: Detours; speech: SpeechRecord }) {
+function createSettledHandler({
+  detours,
+  speech,
+  onLights
+}: {
+  detours: Detours;
+  speech: SpeechRecord;
+  onLights: () => void;
+}) {
   return function onIntentSettled() {
     const isHandled = detours.isRunning || speech.lastUserUtterance === detours.handledUtterance;
     if (isHandled) {
@@ -49,6 +58,11 @@ function createSettledHandler({ detours, speech }: { detours: Detours; speech: S
     const intent = classifyUtterance(speech.lastUserUtterance);
     if (!intent) {
       return;
+    }
+
+    // The app carries the lights out itself, so whatever Gemini says to them can only contradict it
+    if (intent.kind === IntentKind.LIGHTS) {
+      onLights();
     }
 
     void runIntent({
@@ -91,16 +105,20 @@ export function createIntentTriggers({
   detours,
   speech,
   sink,
+  hush,
   now
 }: {
   detours: Detours;
   speech: SpeechRecord;
   sink: LiveEventSink;
+  hush: ReplyHush;
   now: () => number;
 }) {
+  let lastUserIndex = -1;
   const onIntentSettled = createSettledHandler({
     detours,
-    speech
+    speech,
+    onLights: () => hush.begin(lastUserIndex)
   });
   const onGeminiLine = createRefusalHandler({
     detours,
@@ -108,22 +126,42 @@ export function createIntentTriggers({
   });
   let intentTimer: NodeJS.Timeout | undefined;
 
-  function onCaption({ text, isUser, index }: { text: string; isUser: boolean; index: number }) {
-    const clean = unescapeMarkdown(text);
+  function onGeminiCaption({ clean, index }: { clean: string; index: number }) {
+    speech.lastGeminiLine = clean;
+    speech.lastGeminiCaptionAt = now();
+
+    // A hushed reply is shown only once it is clearly not contradicting what the app did
+    const isHeldBack = hush.judge(clean) !== ReplyVerdict.PASS;
+    if (isHeldBack) {
+      return;
+    }
+
     sink.transcript({
       text: clean,
-      isUser
+      isUser: false
     });
+    onGeminiLine({
+      line: clean,
+      index
+    });
+  }
 
+  function onCaption({ text, isUser, index }: { text: string; isUser: boolean; index: number }) {
+    const clean = unescapeMarkdown(text);
     if (!isUser) {
-      speech.lastGeminiLine = clean;
-      speech.lastGeminiCaptionAt = now();
-      onGeminiLine({
-        line: clean,
+      onGeminiCaption({
+        clean,
         index
       });
       return;
     }
+
+    sink.transcript({
+      text: clean,
+      isUser
+    });
+    hush.onUserCaption(index);
+    lastUserIndex = index;
 
     // The utterance revises in place, so restart the settle timer on each update
     speech.lastUserUtterance = clean;
@@ -140,6 +178,7 @@ export function createIntentTriggers({
     onCaption,
     dispose() {
       clearTimeout(intentTimer);
+      hush.dispose();
     }
   };
 }

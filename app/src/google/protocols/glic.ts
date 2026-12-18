@@ -1,4 +1,4 @@
-import type { Picture, ScreenView } from "@gemini-live/protocol/glic-payload";
+import type { Picture } from "@gemini-live/protocol/glic-payload";
 import { z } from "@gemini-live/protocol/zod";
 
 // The boundary between the app and the glic page's bridge (bridge/glic/glic_protocol.ts). That
@@ -14,13 +14,15 @@ export const GlicMessage = {
   SET_MIC: "setMic",
   BEGIN_ACTION: "beginAction",
   SUBMIT_AND_READ: "submitAndRead",
+  HUSH_VOICE: "hushVoice",
+  TOOL_RESULT: "toolResult",
+  CALL_TOOL: "callTool",
   BOOTED: "booted",
   READY: "ready",
   STATE: "state",
   TRANSCRIPT: "transcript",
   ERROR: "error",
   CAPTURE: "capture",
-  READ: "read",
   DIAGNOSTIC: "diagnostic"
 } as const;
 
@@ -67,6 +69,23 @@ export const textAnswerSchema = z.object({
   )
 });
 
+// A declared tool the model picked (bridge/glic/host/home_tools.ts), numbered so the result can
+// come back as its own message: a Home switch takes longer than a request may wait
+export const toolRequestSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  args: z.string()
+});
+export type ToolRequest = z.infer<typeof toolRequestSchema>;
+
+// What the model reads back from a tool: a note on what happened, or why it could not run
+export type ToolResult =
+  | {
+      ok: true;
+      note: string;
+    }
+  | { error: string };
+
 // Payloads the page sends or answers with are `unknown` here and checked with the schemas above
 export interface GlicProtocolMap {
   [GlicMessage.START](): void;
@@ -78,6 +97,12 @@ export interface GlicProtocolMap {
   [GlicMessage.BEGIN_ACTION](): unknown;
   // Submits the typed request; the answer and its links
   [GlicMessage.SUBMIT_AND_READ](): unknown;
+  // Silences (true) or restores (false) Gemini's voice; the session keeps running either way
+  [GlicMessage.HUSH_VOICE](hushed: boolean): void;
+  // The result of a CALL_TOOL, by its id
+  [GlicMessage.TOOL_RESULT](reply: { id: number; result: ToolResult }): void;
+  // The model called a declared tool; answered with TOOL_RESULT
+  [GlicMessage.CALL_TOOL](request: unknown): void;
   [GlicMessage.BOOTED](): void;
   [GlicMessage.READY](): void;
   [GlicMessage.STATE](state: unknown): void;
@@ -85,8 +110,6 @@ export interface GlicProtocolMap {
   [GlicMessage.ERROR](message: unknown): void;
   // A picture of the shared screen or camera; null when there is none
   [GlicMessage.CAPTURE](): Picture | null;
-  // An exact text copy of the window on the shared display; null when there is none
-  [GlicMessage.READ](): ScreenView | null;
   // What the page found about itself, for the log
   [GlicMessage.DIAGNOSTIC](text: unknown): void;
 }

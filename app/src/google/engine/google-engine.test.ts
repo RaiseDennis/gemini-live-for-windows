@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, mock, test } from "node:test";
 
 import { EngineKind, type LiveEvent, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { type GlicHostEvent, GlicHostEventKind } from "@/google/glic/glic-events.ts";
+import type { ToolRunner } from "@/google/glic/glic-tools.ts";
 import type { MediaPort } from "@/google/ports.ts";
 import { createSharedView } from "@/google/shared-view.ts";
 
@@ -31,6 +32,7 @@ const REFUSAL_INDEX = 7;
 const media: MediaPort = {
   grab: async () => undefined,
   readScreenText: async () => undefined,
+  foregroundTitle: () => undefined,
   async openWebcam() {
     throw new Error("no camera");
   }
@@ -41,12 +43,15 @@ function setup() {
   const muted: boolean[] = [];
   const actions: string[] = [];
   const lights: boolean[] = [];
+  const hushes: boolean[] = [];
+  const tools: { run: ToolRunner | undefined } = { run: undefined };
   const calls = {
     starts: 0,
     stops: 0,
     muted,
     actions,
-    lights
+    lights,
+    hushes
   };
   const engine = createGoogleEngine({
     host: {
@@ -63,6 +68,13 @@ function setup() {
       },
       async setMuted(isMuted) {
         calls.muted.push(isMuted);
+      },
+      async hushVoice(isHushed) {
+        calls.hushes.push(isHushed);
+      },
+      handleTools(runner) {
+        tools.run = runner;
+        return () => undefined;
       },
       async runAction(prompt) {
         calls.actions.push(prompt);
@@ -85,6 +97,9 @@ function setup() {
     },
     view: createSharedView({
       media,
+      pageText: {
+        read: async () => undefined
+      },
       monitor: MONITOR,
       log: {
         write: () => undefined
@@ -106,6 +121,7 @@ function setup() {
     engine,
     events,
     calls,
+    tools,
     user: (text: string, index = 0) =>
       hostSays({
         kind: GlicHostEventKind.CAPTION,
@@ -263,6 +279,50 @@ describe("detours", () => {
     gemini("I can't browse the internet", REFUSAL_INDEX);
     await advance(LONG_DETOUR_MS);
     assert.equal(calls.actions.length, 1);
+  });
+
+  test("Gemini's refusal of lights the app switched is silenced and dropped", async () => {
+    const { user, gemini, calls, events } = setup();
+    user("turn on the PC lights");
+    await advance(SETTLED_MS);
+    gemini("I don't have the ability to control your PC hardware or lighting");
+    await advance(QUIET_MS);
+    assert.deepEqual(calls.lights, [true]);
+    assert.deepEqual(calls.hushes, [true]);
+    assert.ok(!events.some(event => event.kind === LiveEventKind.TRANSCRIPT && event.text.includes("ability")));
+    assert.ok(events.some(event => event.kind === LiveEventKind.TRANSCRIPT && event.text === "lights true"));
+    user("thanks", 2);
+    assert.deepEqual(calls.hushes, [true, false]);
+  });
+
+  test("a reply that does not refuse is let through and the voice restored", async () => {
+    const { user, gemini, calls, events } = setup();
+    user("turn on the PC lights");
+    await advance(SETTLED_MS);
+    gemini("Sure, the lights are on now");
+    assert.deepEqual(calls.hushes, [true, false]);
+    assert.ok(
+      events.some(event => event.kind === LiveEventKind.TRANSCRIPT && event.text === "Sure, the lights are on now")
+    );
+  });
+
+  test("the model's tool call switches the lights once, without the detour's line", async () => {
+    const { user, tools, calls, events } = setup();
+    user("turn on the PC lights");
+    const result = await tools.run?.({
+      name: "set_home_device",
+      args: JSON.stringify({
+        device: "PC lights",
+        on: true
+      })
+    });
+    await advance(SETTLED_MS);
+    assert.deepEqual(result, {
+      ok: true,
+      note: "lights true"
+    });
+    assert.deepEqual(calls.lights, [true]);
+    assert.ok(!events.some(event => event.kind === LiveEventKind.TRANSCRIPT && event.text === "lights true"));
   });
 
   test("chatter Live can answer is left alone", async () => {

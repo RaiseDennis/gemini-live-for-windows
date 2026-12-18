@@ -123,6 +123,11 @@ export function lightsCommand(text: string) {
   return { isOn: isTurningOn };
 }
 
+// Gemini saying it can't do something, whatever it is
+export function refuses(text: string) {
+  return REFUSAL.test(text);
+}
+
 // Gemini refusing an app it can't reach in Live: a refusal about one of the user's apps
 export function needsApp(text: string) {
   return REFUSAL.test(text) && (APP_REFERENCE.test(text) || REFUSED_ITEM.test(text));

@@ -1,5 +1,5 @@
 import type { Logger } from "@/google/ports.ts";
-import { GlicMessage } from "@/google/protocols/glic.ts";
+import { GlicMessage, type ToolResult } from "@/google/protocols/glic.ts";
 import { withinMs } from "@/google/web-host/timeout.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
@@ -53,6 +53,20 @@ export function createGlicCommands({ webHost, log }: { webHost: GlicWebHost; log
       command({
         label: GlicMessage.SET_MIC,
         send: () => messenger.sendMessage(GlicMessage.SET_MIC, id)
+      }),
+    sendHushed: (isHushed: boolean) =>
+      command({
+        label: GlicMessage.HUSH_VOICE,
+        send: () => messenger.sendMessage(GlicMessage.HUSH_VOICE, isHushed)
+      }),
+    sendToolResult: ({ id, result }: { id: number; result: ToolResult }) =>
+      command({
+        label: GlicMessage.TOOL_RESULT,
+        send: () =>
+          messenger.sendMessage(GlicMessage.TOOL_RESULT, {
+            id,
+            result
+          })
       })
   };
 }

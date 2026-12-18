@@ -9,9 +9,11 @@ import { createGlicCommands } from "./glic-commands.ts";
 import type { GlicHostEvent } from "./glic-events.ts";
 import { createGlicLifecycle } from "./glic-lifecycle.ts";
 import { createGlicState } from "./glic-state.ts";
+import { createToolSlot, type ToolRunner } from "./glic-tools.ts";
 import { createGlicWebHost } from "./glic-web-host.ts";
 import { registerGlicPageMessages } from "./page/glic-page-messages.ts";
 import { createGlicPageRequests } from "./page/glic-page-requests.ts";
+import type { FrameKeeper } from "./page/last-frame.ts";
 import { createGlicSession } from "./session/glic-session.ts";
 
 // Hosts the real Gemini web client (gemini.google.com/glic, what powers Gemini in Chrome) in a
@@ -28,6 +30,7 @@ export function createGlicHost({
   link,
   store,
   view,
+  keepFrame,
   log,
   now,
   isDebugging
@@ -37,6 +40,7 @@ export function createGlicHost({
   link: SessionSource;
   store: SessionStore;
   view: SharedView;
+  keepFrame: FrameKeeper;
   log: Logger;
   now: () => number;
   isDebugging: boolean;
@@ -67,12 +71,15 @@ export function createGlicHost({
     link,
     store
   });
+  const tools = createToolSlot();
   registerGlicPageMessages({
     ...parts,
     link,
     commands,
+    tools,
     session,
     view,
+    keepFrame,
     now
   });
   const lifecycle = createGlicLifecycle({
@@ -88,6 +95,10 @@ export function createGlicHost({
     onEvent: events.subscribe,
     listMicrophones: pageRequests.listMicrophones,
     runAction: pageRequests.runAction,
+    // Silences Gemini's voice for a reply that would contradict what the app just did
+    hushVoice: commands.sendHushed,
+    // Who runs the tools the model calls
+    handleTools: (runner: ToolRunner) => tools.handle(runner),
     swapBridge: webHost.swapBridge,
     get isActive() {
       return state.isActive;
