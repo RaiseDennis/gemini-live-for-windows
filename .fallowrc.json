@@ -31,7 +31,6 @@
     "app/src/**/*.test.ts",
     "app/build.ts",
     "app/test-alias.ts",
-    "app/source-worker.ts",
     "scripts/build-winui-app.ts",
     "scripts/sea/*.ts",
     "scripts/sea/selftest/*.js",

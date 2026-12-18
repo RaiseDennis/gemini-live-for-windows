@@ -1,4 +1,3 @@
-import path from "node:path";
 import type { MessagePort } from "node:worker_threads";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
@@ -10,9 +9,10 @@ import { createGoogleServices } from "@/google/google-services.ts";
 import type { LinkPublisher } from "@/google/ports.ts";
 import { serveGoogle } from "@/google/remote/google-server.ts";
 import { createMedia } from "@/media/media.ts";
-import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
+import { describeSwap, onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { swapDevBuilds } from "@/wiring/dev/dev-swaps.ts";
-import { spawnWorker, WorkerSource } from "@/wiring/dev/dev-workers.ts";
+import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
+import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 import { sealer } from "@/wiring/ui-thread/secret-sealer.ts";
 
 // The Google account's side: its hidden Gemini and Google Home pages are WebView2 controls, so they
@@ -53,9 +53,9 @@ export async function startGoogle({
     audioWorkerUrl,
     uiaWorkerUrl,
     spawnScreenCaptureWorker: () =>
-      spawnWorker({
-        url: screenCaptureWorkerUrl,
-        source: WorkerSource.SCREEN_CAPTURE
+      spawnAppWorker({
+        entry: WorkerEntry.SCREEN_CAPTURE,
+        url: screenCaptureWorkerUrl
       }),
     cameraWorkerUrl
   });
@@ -78,10 +78,10 @@ export async function startGoogle({
   // A dev hot swap: the services and the link's handlers are made again by the newest code; the pages,
   // the session link and the engines in use stay, so a Live call goes on (see dev-hot-swap.ts for what
   // takes new code in place and what does not yet)
-  onDevSwap(({ files }) => {
+  onDevSwap(report => {
     server.reserve(google.rebuild());
     log(
-      `dev: swapped ${files.map(file => path.basename(file)).join(", ")}; rebuilt the Google services and their link's handlers. Top-level functions and class methods run the new code everywhere; functions made inside a factory at start (the pages' hosts, the session link, media, a Live call's engine) keep theirs`
+      `dev: swapped ${describeSwap(report)}; rebuilt the Google services and their link's handlers (the pages' hosts, the session link and a Live call keep the code they were made with)`
     );
   });
   services.warmUp().catch((error: unknown) => log(`google warm-up: ${String(error)}`));

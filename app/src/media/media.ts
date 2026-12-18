@@ -1,10 +1,12 @@
-import { Worker } from "node:worker_threads";
+import type { Worker } from "node:worker_threads";
 
 import { createUiaWorker } from "winui-svelte/automation";
 import { allowBorderlessCapture } from "winui-svelte/capture";
 
 import type { Monitor } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
+import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 
 import { createAudioDuplex } from "./audio/audio-duplex.ts";
 import { createAudioWorkerLink } from "./audio/worker/audio-worker-link.ts";
@@ -45,7 +47,12 @@ export function createMedia({
   ownProcessId?: number;
 }) {
   const uninstallCameraApis = installCameraApis({
-    spawnCameraWorker: start => new Worker(cameraWorkerUrl, start)
+    spawnCameraWorker: start =>
+      spawnAppWorker({
+        ...start,
+        entry: WorkerEntry.CAMERA,
+        url: cameraWorkerUrl
+      })
   });
   const native = createDisplayNative();
   const monitors = createMonitors({ native });
@@ -70,7 +77,13 @@ export function createMedia({
     foregroundDisplayName: native.foregroundDisplayName,
     ownProcessId
   };
-  const uiaWorker = createUiaWorker({ spawn: () => new Worker(uiaWorkerUrl) });
+  const uiaWorker = createUiaWorker({
+    spawn: () =>
+      spawnAppWorker({
+        entry: WorkerEntry.UIA,
+        url: uiaWorkerUrl
+      })
+  });
   const screenText = createUiaScreenTextReader({
     ...foreground,
     readText: ({ hwnd, excludeProcessId }) =>

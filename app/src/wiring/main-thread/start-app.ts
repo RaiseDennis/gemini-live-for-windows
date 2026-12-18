@@ -12,7 +12,7 @@ import { KeySource, serveKeyTriggers } from "@/entry/activation/protocol.ts";
 import { ensureDpiAware } from "@/entry/dpi.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { withDevBuilds } from "@/wiring/dev/dev-builds.ts";
-import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
+import { describeSwap, onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { buildController } from "@/wiring/main-thread/controller/build-controller.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import { firstTriggerOf, triggerOf } from "@/wiring/main-thread/triggers/first-trigger.ts";
@@ -25,17 +25,16 @@ import { writeLog } from "@/wiring/write-log.ts";
 // While `bun run dev` runs, each saved file is swapped in place; the controller is then made again by
 // the newest code over the same windows, links and workers, and a conversation in progress goes on
 function rebuildOnDevSwap(controller: ReturnType<typeof buildController>) {
-  onDevSwap(({ files }) => {
+  onDevSwap(report => {
+    const swapped = describeSwap(report);
     try {
       const { isConversationCarried } = controller.rebuild();
       const carriedNote = isConversationCarried
         ? "; the conversation in progress goes on, its engine and its event handlers as they were until it ends"
         : "";
-      writeLog(`dev: swapped ${files.length} file(s); rebuilt the pill controller${carriedNote}`);
+      writeLog(`dev: swapped ${swapped}; rebuilt the pill controller${carriedNote}`);
     } catch (error) {
-      writeLog(
-        `dev: swapped ${files.length} file(s), but rebuilding the pill controller failed: ${errorMessage(error)}`
-      );
+      writeLog(`dev: swapped ${swapped}, but rebuilding the pill controller failed: ${errorMessage(error)}`);
     }
   });
 }

@@ -18,7 +18,8 @@ import { openPillLink } from "@/pill/host/host-link.ts";
 import { createPreviousApp } from "@/pill/host/previous-app.ts";
 import { createSettingsPort } from "@/pill/host/settings-port.ts";
 import type { PillDeps } from "@/pill/ports.ts";
-import { spawnWorker, WorkerSource } from "@/wiring/dev/dev-workers.ts";
+import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
+import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 import {
   createDisplaysPort,
   createEnginesPort,
@@ -51,9 +52,9 @@ function buildControllerResources({ settings, installedVersion, files, channels,
       audioWorkerUrl: files.audioWorkerUrl,
       uiaWorkerUrl: files.uiaWorkerUrl,
       spawnScreenCaptureWorker: () =>
-        spawnWorker({
-          url: files.screenCaptureWorkerUrl,
-          source: WorkerSource.SCREEN_CAPTURE
+        spawnAppWorker({
+          entry: WorkerEntry.SCREEN_CAPTURE,
+          url: files.screenCaptureWorkerUrl
         }),
       cameraWorkerUrl: files.cameraWorkerUrl
     }),
