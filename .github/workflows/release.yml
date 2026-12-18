@@ -12,9 +12,15 @@ on:
   push:
     tags:
       - "v*"
+  # A manual run builds winui-svelte and type-checks the app against it, and releases nothing
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  # The winui-svelte commit the release builds against; move it forward with the app
+  WINUI_SVELTE_SHA: bf00ce1b2f93c20868cea8b0f416fc19fc24cb69
 
 jobs:
   release:
@@ -30,7 +36,49 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # The app links winui-svelte from beside the repository (link:../winui-svelte), so the release
+      # builds it there from a pinned commit, the way winui-svelte's own CI does: dist, the x64
+      # native addons and the shell server
+      - name: Check out winui-svelte beside the repository
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/avi12/winui-svelte ../winui-svelte
+          if ($LASTEXITCODE) { throw 'cloning winui-svelte failed' }
+          git -C ../winui-svelte checkout --detach $env:WINUI_SVELTE_SHA
+          if ($LASTEXITCODE) { throw "winui-svelte has no commit $env:WINUI_SVELTE_SHA" }
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ../winui-svelte/package.json
+      - name: Install winui-svelte's dependencies
+        working-directory: ../winui-svelte
+        run: pnpm install --frozen-lockfile
+      - name: Restore the Windows App SDK and generate winui-svelte's bindings
+        working-directory: ../winui-svelte
+        run: pnpm restore
+      - name: Build winui-svelte
+        working-directory: ../winui-svelte
+        run: pnpm build
+      - name: Build winui-svelte's barcode addon
+        working-directory: ../winui-svelte
+        run: pnpm build:barcode --target x86_64-pc-windows-msvc
+      - name: Build winui-svelte's callback addon
+        working-directory: ../winui-svelte
+        run: pnpm build:callback --target x86_64-pc-windows-msvc
+      - name: Build winui-svelte's Direct3D addon
+        working-directory: ../winui-svelte
+        run: pnpm build:direct3d --target x86_64-pc-windows-msvc
+      - name: Build winui-svelte's shell server
+        working-directory: ../winui-svelte
+        run: pnpm build:shell-server
+      - name: Type-check the app against winui-svelte
+        if: github.ref_type != 'tag'
+        run: |
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE) { throw 'bun install failed' }
+          bun run compile
+          if ($LASTEXITCODE) { throw 'the type check failed' }
       - name: The tag names the version in the manifest
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           [xml] $manifest = Get-Content package/AppxManifest.xml
@@ -40,6 +88,7 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME does not match the manifest's $short."
           }
       - name: Restore the signing certificate and the extension key
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
@@ -53,9 +102,11 @@ jobs:
           New-Item -ItemType Directory keys -Force | Out-Null
           Set-Content keys/chrome.pem $env:CHROME_PEM
       - name: Build and sign the release files
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: ./scripts/install.ps1 -Mode Release
       - name: Attach them to the release
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,6 +118,7 @@ jobs:
           }
           gh release upload $env:GITHUB_REF_NAME (Get-ChildItem build/release -File).FullName --clobber
       - name: Publish the update manifest
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $package = (Get-ChildItem build/release -Filter 'GeminiLive-*.msix').FullName
