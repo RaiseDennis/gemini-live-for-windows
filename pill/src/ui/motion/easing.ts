@@ -121,8 +121,9 @@ const EMPHASIZED_DECELERATE_CURVE = {
 } as const;
 
 export const emphasizedDecelerate = cubicBezier(EMPHASIZED_DECELERATE_CURVE);
+export const EMPHASIZED_DECELERATE_CSS = cssOf(EMPHASIZED_DECELERATE_CURVE);
 
-export const emphasizedAccelerate = cubicBezier({
+const EMPHASIZED_ACCELERATE_CURVE = {
   horizontal: {
     first: 0.3,
     second: 0.8
@@ -131,7 +132,10 @@ export const emphasizedAccelerate = cubicBezier({
     first: 0,
     second: 0.15
   }
-});
+} as const;
+
+export const emphasizedAccelerate = cubicBezier(EMPHASIZED_ACCELERATE_CURVE);
+export const EMPHASIZED_ACCELERATE_CSS = cssOf(EMPHASIZED_ACCELERATE_CURVE);
 
 // CSS's own `ease-out`, kept as its control points so the same curve can be handed to the platform
 // (as CSS) and worked out here (to know where a running glide is)

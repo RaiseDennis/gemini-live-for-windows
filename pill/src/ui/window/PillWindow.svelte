@@ -22,7 +22,7 @@
   import CaptionCard from "@/ui/caption/CaptionCard.svelte";
   import { collapse } from "@/ui/fold/collapse.svelte.ts";
   import { foldWithPill } from "@/ui/motion/card-fold.ts";
-  import { pillEnter, pillExit } from "@/ui/motion/motion.ts";
+  import { pillShowMotion } from "@/ui/motion/pill-show.ts";
   import Glow from "@/ui/pill/Glow.svelte";
   import Pill from "@/ui/pill/Pill.svelte";
   import { heldWindowRegions } from "@/ui/window/held-regions.svelte.ts";
@@ -62,6 +62,25 @@
   });
 
   const isWindowHidden = $derived(!isDocked && isExitDone);
+
+  // The pill is built once, with the window, and each show and hide plays on it
+  const showMotion = pillShowMotion({
+    onEntered() {
+      // The rise ran no layout pass, so the places are still where it started
+      measureParts();
+      isEntered = true;
+    },
+    onExitStarted() {
+      isEntered = false;
+    },
+    onExited() {
+      isExitDone = true;
+    }
+  });
+
+  $effect(() => {
+    showMotion.show(view.isShown && isDocked);
+  });
   const isBeingCaptured = $derived(arePreviewsOpen());
 
   const regions = heldWindowRegions();
@@ -149,37 +168,22 @@
     {@attach trackPart(PillPart.ROOT)}
   >
     {#key theme.epoch}
-      {#if view.isShown && isDocked}
-        <stack-panel
-          class="dock"
-          onintroend={() => {
-            // The rise ran no layout pass, so the places are still where it started
-            measureParts();
-            isEntered = true;
-          }}
-          onoutroend={() => {
-            isExitDone = true;
-          }}
-          onoutrostart={() => {
-            isEntered = false;
-          }}
-          in:pillEnter
-          out:pillExit
+      <!-- Built once and kept while hidden: building it on each show took longer than the rise, and
+           the window showed nothing until the pill appeared already at rest -->
+      <stack-panel class="dock" {@attach showMotion.attach}>
+        <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
+             around the orb leaves it out entirely once the orb settles -->
+        <border
+          {@attach foldWithPill()}
+          {@attach trackPart(PillPart.CARD)}
+          isHitTestVisible={!collapse.isCollapsed}
         >
-          <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
-               around the orb leaves it out entirely once the orb settles -->
-          <border
-            {@attach foldWithPill()}
-            {@attach trackPart(PillPart.CARD)}
-            isHitTestVisible={!collapse.isCollapsed}
-          >
-            <CaptionCard />
-          </border>
-          <Glow>
-            <Pill />
-          </Glow>
-        </stack-panel>
-      {/if}
+          <CaptionCard />
+        </border>
+        <Glow>
+          <Pill />
+        </Glow>
+      </stack-panel>
     {/key}
   </grid>
 </Window>

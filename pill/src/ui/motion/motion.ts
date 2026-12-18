@@ -1,10 +1,8 @@
 import { cubicOut } from "svelte/easing";
 
-import { emphasizedAccelerate, emphasizedDecelerate } from "@/ui/motion/easing.ts";
+import { emphasizedAccelerate } from "@/ui/motion/easing.ts";
 
-// Googlebook's pill motion (the WPF pill's Motion.cs, which matched it): it rises out of the
-// taskbar on the emphasized decelerate curve, and leaves on the accelerate curve with a fade that
-// stays linear, so it is visible the whole way down.
+// The lengths and distances of the pill's motion; the pill's own rise and sink are in pill-show.ts
 export const Motion = {
   ENTER_MILLISECONDS: 400,
   EXIT_MILLISECONDS: 260,
@@ -39,7 +37,6 @@ export const Motion = {
 
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-const SCALE_ORIGIN = "center bottom";
 export const MENU_EXIT_STEPS = 8;
 
 export function menuExitAt(progress: number) {
@@ -51,28 +48,6 @@ export function menuExitAt(progress: number) {
   };
 }
 
-function riseInOf({ rise, scaleFrom }: { rise: number; scaleFrom: number }) {
-  return (_node: Element) => ({
-    duration: Motion.ENTER_MILLISECONDS,
-    css(progress: number) {
-      const eased = emphasizedDecelerate(progress);
-      const scale = scaleFrom + (1 - scaleFrom) * eased;
-      return `opacity: ${eased}; translate: 0 ${(1 - eased) * rise}px; scale: ${scale}; transform-origin: ${SCALE_ORIGIN}`;
-    }
-  });
-}
-
-function sinkOutOf({ drop, scaleTo }: { drop: number; scaleTo: number }) {
-  return (_node: Element) => ({
-    duration: Motion.EXIT_MILLISECONDS,
-    css(progress: number, left: number) {
-      const eased = emphasizedAccelerate(left);
-      const scale = 1 + (scaleTo - 1) * eased;
-      return `opacity: ${progress}; translate: 0 ${eased * drop}px; scale: ${scale}; transform-origin: ${SCALE_ORIGIN}`;
-    }
-  });
-}
-
 function liftOf({ rise }: { rise: number }) {
   return (_node: Element) => ({
     duration: Motion.STANDARD_MILLISECONDS,
@@ -82,16 +57,6 @@ function liftOf({ rise }: { rise: number }) {
     }
   });
 }
-
-export const pillEnter = riseInOf({
-  rise: Motion.PILL_RISE,
-  scaleFrom: Motion.PILL_SCALE
-});
-
-export const pillExit = sinkOutOf({
-  drop: Motion.PILL_SINK,
-  scaleTo: Motion.PILL_SCALE
-});
 
 export const cardLift = liftOf({ rise: Motion.CARD_RISE });
 

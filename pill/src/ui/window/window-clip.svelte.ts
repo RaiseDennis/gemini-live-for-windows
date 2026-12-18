@@ -40,17 +40,22 @@ export function clipToShownPart({
       return NOTHING_SHOWN;
     }
 
-    // Through the entrance and the exit the whole window shows, the rise room too
-    if (!isEntered()) {
-      return null;
-    }
-
     // Read off the window (the state only says when it changed); the client size follows it, as
     // winui-svelte refits the window before it reports a new scale
     const measured = {
       scale: windowHandle.scale,
       client: windowHandle.appWindow.clientSize
     };
+    // Through the entrance and the exit the whole window shows, the rise room too: as a rectangle the
+    // size of the window, since taking the region off (no region) left the window drawing nothing
+    // until the next rectangle, which hid the rise
+    if (!isEntered()) {
+      return restRegionOf({
+        ...measured,
+        room: 0
+      });
+    }
+
     const isSettledOrb = collapse.isCollapsed && !collapse.isGliding;
     return isSettledOrb
       ? orbRegionOf({
