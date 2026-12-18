@@ -55,10 +55,3 @@ export const createRectRgn = bindFunction({
   parameters: [Win32Type.I32, Win32Type.I32, Win32Type.I32, Win32Type.I32],
   returns: Win32Type.HANDLE
 });
-
-export const combineRgn = bindFunction({
-  library: "gdi32.dll",
-  entryPoint: "CombineRgn",
-  parameters: [Win32Type.HANDLE, Win32Type.HANDLE, Win32Type.HANDLE, Win32Type.I32],
-  returns: Win32Type.I32
-});

@@ -356,7 +356,7 @@ text-block {
 }
 
 .share-frame {
-  border-color: var(--live-primary);
+  background-color: var(--live-primary);
 }
 
 .live-display-frame {
