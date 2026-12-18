@@ -1,3 +1,4 @@
+import { NOTHING_SHOWN } from "@gemini-live/protocol/view";
 import type { WindowHandle } from "winui-svelte/components";
 
 import { clipPillWindow } from "@/lib/pill-window.ts";
@@ -31,8 +32,15 @@ export function clipToShownPart({
     const card = placeOf(PillPart.CARD);
     const root = placeOf(PillPart.ROOT);
     const windowHandle = handle();
-    const isMeasured = isEntered() && pill !== undefined && root !== undefined && windowHandle !== undefined;
-    if (!isMeasured) {
+    // No pill drawn (hidden, or a render that failed): the window would be an invisible pane over the
+    // screen that takes every click, so it shows none of itself
+    const isDrawn = pill !== undefined && root !== undefined && windowHandle !== undefined;
+    if (!isDrawn) {
+      return NOTHING_SHOWN;
+    }
+
+    // Through the entrance the whole window shows, as the pill rises and scales into its place
+    if (!isEntered()) {
       return null;
     }
 

@@ -1,5 +1,5 @@
 import { PillActionKind, windowClipperSchema } from "@gemini-live/protocol/view";
-import type { PillRegion, WindowClipper } from "@gemini-live/protocol/view";
+import type { WindowClip, WindowClipper } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import type { WindowHandle } from "winui-svelte/components";
 
@@ -49,7 +49,7 @@ export function setWindowClipper(clip: WindowClipper | undefined) {
  *
  * @param region - The part to show, or null for the whole window.
  */
-export async function clipPillWindow(region: PillRegion | null) {
+export async function clipPillWindow(region: WindowClip) {
   const hwnd = pillWindow()?.appWindow.id.value;
   const clip = kept.clipper;
   const isLocal = clip !== undefined && hwnd !== undefined;

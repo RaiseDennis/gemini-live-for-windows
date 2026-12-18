@@ -1,6 +1,6 @@
 import { z } from "@gemini-live/protocol/zod";
 
-import { regionSchema } from "./pill-display.ts";
+import { windowClipSchema } from "./pill-display.ts";
 
 // The pill window's own messages, beside the view: bringing it to the front, moving it by a delta,
 // clipping it to a region, and restoring the app that had focus before it.
@@ -19,7 +19,7 @@ export const moveByDataSchema = z.object({
 
 type MoveByData = z.infer<typeof moveByDataSchema>;
 
-export const clipToDataSchema = z.object({ region: regionSchema.nullable() });
+export const clipToDataSchema = z.object({ region: windowClipSchema });
 
 export type ClipToData = z.infer<typeof clipToDataSchema>;
 

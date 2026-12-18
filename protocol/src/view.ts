@@ -1,4 +1,4 @@
-import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, regionSchema } from "./pill/pill-display.ts";
+import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, windowClipSchema } from "./pill/pill-display.ts";
 import { z } from "./zod.ts";
 
 // The pill's state, owned by the app's controller and sent to the Svelte window as a `view` snapshot,
@@ -9,9 +9,12 @@ export {
   DEFAULT_REFRESH_RATE_HERTZ,
   dockableDisplaySchema,
   knownRefreshRate,
+  NOTHING_SHOWN,
   type PillDisplay,
   refreshRateSchema,
-  regionSchema
+  regionSchema,
+  type WindowClip,
+  windowClipSchema
 } from "./pill/pill-display.ts";
 export {
   type ClipToData,
@@ -221,14 +224,12 @@ export const EMPTY_PILL_VIEW: PillView = {
   isShown: false,
   isFocusable: false
 };
-// A rectangle in physical pixels
-export type PillRegion = z.infer<typeof regionSchema>;
-// Shows only `region` of a window and takes clicks only there; null, all of it
+// Shows only `region` of a window and takes clicks only there (windowClipSchema)
 export const windowClipperSchema = z.function({
   input: [
     z.object({
       hwnd: z.bigint(),
-      region: regionSchema.nullable()
+      region: windowClipSchema
     })
   ],
   output: z.void()
@@ -343,12 +344,12 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
     dx: z.number(),
     dy: z.number()
   }),
-  // The part of the window that is shown and takes clicks, in physical pixels from its top-left
-  // corner; null is the whole window. The folded orb clips the window to itself, so the window never
-  // has to resize (a resize blanks it for a frame) and the space beside the orb takes no clicks.
+  // The part of the window that is shown and takes clicks (windowClipSchema). The folded orb clips the
+  // window to itself, so the window never has to resize (a resize blanks it for a frame) and the space
+  // beside the orb takes no clicks.
   z.object({
     kind: z.literal(PillActionKind.CLIP_TO),
-    region: regionSchema.nullable()
+    region: windowClipSchema
   })
 ]);
 
