@@ -11,8 +11,7 @@ const ALIAS_HOOKS = fileURLToPath(new URL("../../../test-alias.ts", import.meta.
 
 /**
  * Starts a worker thread through winui-svelte's dev runtime: from the bundle, or in a dev run from
- * the repo's source, ending when a file it loaded is saved so its owner starts a new one at the next
- * use.
+ * the repo's source, where a saved file it loaded swaps in place inside the thread, its state kept.
  */
 export function spawnAppWorker({
   entry,
