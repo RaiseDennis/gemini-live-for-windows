@@ -115,7 +115,7 @@
   onclosed={exitApplication}
   onscalechanged={rescale}
   passthroughRegions={regions.passthroughRegions}
-  sizeToContent="width"
+  sizeToContent="both"
   theme={settings.isDarkTheme ? "dark" : "light"}
   title="Gemini Live"
   bind:handle={() => windowRef.handle, handle => {
@@ -166,10 +166,5 @@
     padding-right: 18px;
     padding-bottom: 8px;
     padding-left: 18px;
-  }
-
-  /* At the bottom of a window taller than it, so it sits on the taskbar whatever the card holds */
-  .dock {
-    align-self: end;
   }
 </style>
