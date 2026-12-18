@@ -20,7 +20,7 @@ permissions:
 
 env:
   # The winui-svelte commit the release builds against; move it forward with the app
-  WINUI_SVELTE_SHA: 8949bbc91156b71be1419db5e16a39e2ed84fe28
+  WINUI_SVELTE_SHA: 00d9ac595fbca7895a7b4bcb802e3d1812691100
 
 jobs:
   release:
@@ -58,18 +58,9 @@ jobs:
       - name: Build winui-svelte
         working-directory: ../winui-svelte
         run: pnpm build
-      - name: Build winui-svelte's barcode addon
+      - name: Build winui-svelte's native addons and shell server
         working-directory: ../winui-svelte
-        run: pnpm build:barcode --target x86_64-pc-windows-msvc
-      - name: Build winui-svelte's callback addon
-        working-directory: ../winui-svelte
-        run: pnpm build:callback --target x86_64-pc-windows-msvc
-      - name: Build winui-svelte's Direct3D addon
-        working-directory: ../winui-svelte
-        run: pnpm build:direct3d --target x86_64-pc-windows-msvc
-      - name: Build winui-svelte's shell server
-        working-directory: ../winui-svelte
-        run: pnpm build:shell-server
+        run: pnpm build:native:x64
       - name: Type-check the app against winui-svelte
         if: github.ref_type != 'tag'
         run: |
