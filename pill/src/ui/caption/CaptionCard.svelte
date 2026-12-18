@@ -31,7 +31,10 @@
   <!-- The connect card grows by the steps' own glide, which pushes the ways below them down. Gliding the
        whole card too clipped its lower rows while it grew upward from the pill. -->
   <border class="live-card" {@attach isSetupShown ? undefined : glideHeight(HEIGHT_GLIDE)}>
-  <StackPanel>
+  <!-- Held to the card's bottom: while the conversation's card glides taller, the newest line shows
+       whole above the pill and the older ones slide up out of the top edge, rather than the new line
+       showing cut off at the bottom until the glide catches up -->
+  <StackPanel class={isConversationShown ? "conversation" : undefined}>
     {#if isConversationShown}
       <Transcript />
       {#if view.links.length > 0}
@@ -55,5 +58,9 @@
 <style>
   .card {
     margin-bottom: 16px;
+  }
+
+  .conversation {
+    align-self: end;
   }
 </style>

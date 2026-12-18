@@ -185,7 +185,12 @@
 </Window>
 
 <style>
+  /* The window takes its new size a frame after its content does (sizeToContent), and content taller
+     than its window spills out below it by default, which pushed the pill down a moment as the
+     conversation grew. Held to the bottom, as the window is (anchored at the bottom right), the extra
+     height spills upward for that frame and the pill stays put */
   .root {
+    align-self: end;
     padding-top: 16px;
     padding-right: 18px;
     padding-left: 18px;
