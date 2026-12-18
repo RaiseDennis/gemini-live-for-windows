@@ -101,9 +101,10 @@ if (-not $buildsOnly) {
     Get-Process GeminiLiveHost -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
-# A dev install ships the threads in the runner format too, so a later `bun run dev` takes the running app's
-# threads over in place; a release ships the plain bundle (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts)
-$env:GEMINI_LIVE_THREAD_FORMAT = if ($release) { 'bundle' } else { 'runner' }
+# How the threads ship (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts). A dev install is meant to ship the
+# runner format too, so a later `bun run dev` takes the running app's threads over in place; a runner-format app
+# fails at startup on winui-svelte's generated bindings for now, so every build ships the plain bundle
+$env:GEMINI_LIVE_THREAD_FORMAT = 'bundle'
 Invoke-Native 'app build' { bun run --cwd $root --filter '@gemini-live/app' build }
 New-Item -ItemType Directory $layout | Out-Null
 Copy-Item (Join-Path $root 'app\dist\*') $layout -Recurse -Force
@@ -173,14 +174,21 @@ if (-not $release) {
 # Installs $package as an update; only if Windows refuses (e.g. switching between Signed and
 # Register) does it fall back to removing the old one first.
 # Windows can report an install as done while its registration failed ("Element not found" reading the
-# package repository, AppXDeploymentServer event 323); every launch then stays suspended and never runs
+# package repository, AppXDeploymentServer event 323); every launch then stays suspended and never runs.
+# The event is written a moment after Add-AppxPackage returns, so it is looked for over a few seconds
+$registrationSettleSeconds = 8
 function Test-RegistrationFailed([datetime] $since) {
-    $failures = Get-WinEvent -FilterHashtable @{
-        LogName   = 'Microsoft-Windows-AppXDeploymentServer/Operational'
-        StartTime = $since
-        Id        = 323
-    } -ErrorAction SilentlyContinue | Where-Object Message -like "*$name*"
-    return @($failures).Count -gt 0
+    $deadline = (Get-Date).AddSeconds($registrationSettleSeconds)
+    do {
+        $failures = Get-WinEvent -FilterHashtable @{
+            LogName   = 'Microsoft-Windows-AppXDeploymentServer/Operational'
+            StartTime = $since
+            Id        = 323
+        } -ErrorAction SilentlyContinue | Where-Object Message -like "*$name*"
+        if (@($failures).Count -gt 0) { return $true }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    return $false
 }
 
 function Install-InPlace([scriptblock] $install) {
