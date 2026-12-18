@@ -51,6 +51,7 @@ function setup() {
     screenText: {
       read: () => Promise.resolve(undefined)
     },
+    foregroundTitle: () => undefined,
     openCamera() {
       state.cameraOpens += 1;
       return Promise.resolve(camera);

@@ -1,11 +1,11 @@
 import type { PixelRect } from "@/media/screen/capture-geometry.ts";
 import { argBool, argHandle, argI32, argPointer, argU32, bindFunction, NO_HANDLE, Win32Type } from "@/win32/bind.ts";
-import { readWideString, RectOffset, Win32Bytes, withMemory } from "@/win32/memory.ts";
+import { extendedFrameBounds } from "@/win32/dwmapi.ts";
+import { readWideString, Win32Bytes, withMemory } from "@/win32/memory.ts";
 import { foregroundWindowHandle, processIdOfWindow } from "@/win32/user32.ts";
 
 const TITLE_CHARS = 1024;
 const IMAGE_PATH_CHARS = 1024;
-const DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const NO_FLAGS = 0;
 const EXECUTABLE_SUFFIX = /\.exe$/i;
@@ -37,14 +37,6 @@ const closeHandle = bindFunction({
   entryPoint: "CloseHandle",
   parameters: [Win32Type.HANDLE],
   returns: Win32Type.BOOL32
-});
-
-// The frame without the invisible resize border and shadow Windows adds to GetWindowRect
-const dwmGetWindowAttribute = bindFunction({
-  library: "dwmapi.dll",
-  entryPoint: "DwmGetWindowAttribute",
-  parameters: [Win32Type.HANDLE, Win32Type.U32, Win32Type.POINTER, Win32Type.U32],
-  returns: Win32Type.I32
 });
 
 export interface ForegroundWindow {
@@ -111,33 +103,6 @@ function imagePathOf(processId: number) {
   }
 }
 
-function boundsOf(hwnd: bigint) {
-  return withMemory({
-    size: Win32Bytes.RECT,
-    use(memory) {
-      const result = dwmGetWindowAttribute([
-        argHandle(hwnd),
-        argU32(DWMWA_EXTENDED_FRAME_BOUNDS),
-        argPointer(memory),
-        argU32(Win32Bytes.RECT)
-      ]);
-      const isRead = result.number >= 0;
-      if (!isRead) {
-        return undefined;
-      }
-
-      const left = memory.readI32(RectOffset.LEFT);
-      const top = memory.readI32(RectOffset.TOP);
-      return {
-        x: left,
-        y: top,
-        width: memory.readI32(RectOffset.RIGHT) - left,
-        height: memory.readI32(RectOffset.BOTTOM) - top
-      };
-    }
-  });
-}
-
 // The window the user is in, or undefined when there is none (the desktop, a locked screen)
 export function readForegroundWindow() {
   const hwnd = foregroundWindowHandle();
@@ -146,7 +111,7 @@ export function readForegroundWindow() {
     return undefined;
   }
 
-  const bounds = boundsOf(hwnd);
+  const bounds = extendedFrameBounds(hwnd);
   const isBoundsMissing = bounds === undefined;
   if (isBoundsMissing) {
     return undefined;

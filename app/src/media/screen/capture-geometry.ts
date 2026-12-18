@@ -15,9 +15,10 @@ export const DETAIL_SETTINGS = {
     maxEdge: 1280,
     quality: 0.7
   },
+  // Full resolution: downscaled, small text came out unreadable and Gemini guessed at it
   [ScreenDetail.SHARP]: {
-    maxEdge: 2200,
-    quality: 0.85
+    maxEdge: Number.POSITIVE_INFINITY,
+    quality: 0.9
   },
   [ScreenDetail.FROZEN]: {
     maxEdge: Number.POSITIVE_INFINITY,

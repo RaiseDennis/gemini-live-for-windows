@@ -37,6 +37,8 @@ export interface WebcamPort {
 export interface MediaPort {
   grab(request: GrabRequest): Promise<JpegFrame | undefined>;
   readScreenText(monitor: Monitor): Promise<ScreenView | undefined>;
+  // The title of the window the user is in, or undefined when none is in front
+  foregroundTitle(): string | undefined;
   openWebcam(): Promise<WebcamPort>;
 }
 

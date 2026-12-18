@@ -7,6 +7,8 @@ import { createGdiCapturer } from "./frame/gdi-capture.ts";
 import type { CapturedPixels } from "./frame/gdi-capture.ts";
 import { createJpegEncoder } from "./frame/jpeg-encoder.ts";
 import type { EncodedFrame, EncodeRequest } from "./frame/jpeg-encoder.ts";
+import { maskSpans } from "./mask/frame-mask.ts";
+import { paintNativeSpans } from "./mask/paint-native.ts";
 
 export type { EncodedFrame };
 
@@ -14,6 +16,8 @@ export interface GrabRequest {
   monitor: Monitor;
   region?: Region | undefined;
   detail: ScreenDetail;
+  // Rectangles of the virtual screen (physical pixels) painted out of the frame: our own windows
+  masks?: readonly PixelRect[] | undefined;
 }
 
 // What every caller holds: the in-thread capture below, or the worker thread's (screen-capture-worker-link.ts)
@@ -41,13 +45,15 @@ async function captureArea({
   encoder,
   monitor,
   region,
-  detail
+  detail,
+  masks = []
 }: {
   grabber: PixelGrabber;
   encoder: FrameEncoder;
   monitor: Monitor;
   region: Region | undefined;
   detail: ScreenDetail;
+  masks?: readonly PixelRect[] | undefined;
 }) {
   const area =
     screenArea({
@@ -64,14 +70,24 @@ async function captureArea({
   }
 
   const { maxEdge, quality } = DETAIL_SETTINGS[detail];
-  return encoder.encode({
-    pixels: grabber.capture({
+  const size = fitToEdge({
+    size: area,
+    maxEdge
+  });
+  const pixels = grabber.capture({
+    area,
+    size
+  });
+  paintNativeSpans({
+    address: pixels.address,
+    spans: maskSpans({
+      masks,
       area,
-      size: fitToEdge({
-        size: area,
-        maxEdge
-      })
-    }),
+      size
+    })
+  });
+  return encoder.encode({
+    pixels,
     quality
   });
 }

@@ -13,10 +13,12 @@ export interface CameraHandle {
 export function createMediaPort({
   screenCapture,
   screenText,
+  foregroundTitle,
   openCamera
 }: {
   screenCapture: Pick<ScreenCapture, "grab">;
   screenText: ScreenTextReader;
+  foregroundTitle: () => string | undefined;
   openCamera: () => Promise<CameraHandle>;
 }) {
   return {
@@ -27,6 +29,7 @@ export function createMediaPort({
         detail
       }),
     readScreenText: monitor => screenText.read(monitor),
+    foregroundTitle,
     async openWebcam() {
       const camera = await openCamera();
       return {

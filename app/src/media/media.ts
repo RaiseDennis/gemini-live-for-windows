@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads";
 
 import { createUiaWorker } from "winui-svelte/automation";
+import { allowBorderlessCapture } from "winui-svelte/capture";
 
 import type { Monitor } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -24,7 +25,7 @@ export function createMedia({
   microphoneId,
   audioWorkerUrl,
   uiaWorkerUrl,
-  screenCaptureWorkerUrl,
+  spawnScreenCaptureWorker,
   cameraWorkerUrl,
   ownProcessId = process.pid
 }: {
@@ -35,9 +36,10 @@ export function createMedia({
   audioWorkerUrl: URL;
   // The bundled UI Automation worker's file; screen text is read on its thread
   uiaWorkerUrl: URL;
-  // The bundled screen capture worker's file; every screen grab, its JPEG encode and the OCR fallback's
-  // text recognition run on its thread
-  screenCaptureWorkerUrl: URL;
+  // Starts a screen capture worker thread (spawnWorker: from the bundle, or the source in dev); every
+  // screen grab, the masking of our own windows, its JPEG encode and the OCR fallback's text
+  // recognition run on it
+  spawnScreenCaptureWorker: () => Worker;
   // The bundled camera worker's file; winui-svelte holds the webcam on its thread
   cameraWorkerUrl: URL;
   ownProcessId?: number;
@@ -48,7 +50,19 @@ export function createMedia({
   const native = createDisplayNative();
   const monitors = createMonitors({ native });
   const screenCapture = createScreenCaptureWorker({
-    spawn: () => new Worker(screenCaptureWorkerUrl),
+    spawn: spawnScreenCaptureWorker,
+    log
+  });
+  // Windows rings a captured display with its own border (red on Windows 11) unless the app may
+  // leave it out. The request can ask the user, which takes this thread's windows: made from the
+  // capture worker it never answers. The answer holds for the whole app, the worker's streams too
+  void allowBorderlessCapture().then(isAllowed => {
+    log(`screen capture: Windows ${isAllowed ? "leaves its border out" : "draws its border"}`);
+  });
+  // The OCR reader's grabs and text reads get a thread of their own: a recognition pass can run for
+  // seconds, and behind it the frame Glic pulls would miss its 2 s wait, leaving Gemini on the last one
+  const textCapture = createScreenCaptureWorker({
+    spawn: spawnScreenCaptureWorker,
     log
   });
   const foreground = {
@@ -68,8 +82,8 @@ export function createMedia({
       }),
     fallback: createOcrScreenTextReader({
       ...foreground,
-      grab: request => screenCapture.grab(request),
-      readLines: request => screenCapture.readLines(request)
+      grab: request => textCapture.grab(request),
+      readLines: request => textCapture.readLines(request)
     }),
     log
   });
@@ -80,6 +94,7 @@ export function createMedia({
     mediaPort: createMediaPort({
       screenCapture,
       screenText,
+      foregroundTitle: () => readForegroundWindow()?.title,
       openCamera: () =>
         openCamera({
           onError: error => log(`camera: ${errorMessage(error)}`)
@@ -100,6 +115,7 @@ export function createMedia({
     dispose() {
       uiaWorker.close();
       screenCapture.dispose();
+      textCapture.dispose();
       uninstallCameraApis();
     }
   };

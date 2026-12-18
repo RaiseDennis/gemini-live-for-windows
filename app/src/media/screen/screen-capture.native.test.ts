@@ -8,7 +8,7 @@ import { roInitialize } from "@microsoft/dynwinrt";
 import { createDisplayNative } from "@/media/display/display-native.ts";
 import { createMonitors } from "@/media/display/monitors.ts";
 
-import { ScreenDetail } from "./capture-geometry.ts";
+import { DETAIL_SETTINGS, ScreenDetail } from "./capture-geometry.ts";
 import { createScreenCapture } from "./screen-capture.ts";
 import { createScreenCaptureWorker } from "./worker/screen-capture-worker-link.ts";
 
@@ -19,7 +19,7 @@ const HEX_D8 = 0xd8;
 const IS_WINDOWS = process.platform === "win32";
 const JPEG_MAGIC = [HEX_FF, HEX_D8, HEX_FF];
 const LIGHT_MAX_EDGE = 1280;
-const SHARP_MAX_EDGE = 2200;
+const SHARP_MAX_EDGE = DETAIL_SETTINGS[ScreenDetail.SHARP].maxEdge;
 const REGION_SIZE = 300;
 
 // Reads this machine's own screen (nothing is stored): the real GDI grab and WIC encode end to end

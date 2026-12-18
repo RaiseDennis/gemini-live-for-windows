@@ -10,7 +10,7 @@ import type { GrabRequest, ScreenCapture } from "@/media/screen/screen-capture.t
 
 import type { CaptureCommand } from "./screen-capture-protocol.ts";
 import { serveScreenCapture } from "./screen-capture-worker-host.ts";
-import { createScreenCaptureWorker } from "./screen-capture-worker-link.ts";
+import { CAPTURE_TIMEOUT_MS, createScreenCaptureWorker } from "./screen-capture-worker-link.ts";
 import type { CaptureWorker } from "./screen-capture-worker-link.ts";
 
 const JPEG_BYTES = [0xff, 0xd8, 0xff];
@@ -150,6 +150,46 @@ describe("screen capture worker", () => {
     assert.deepEqual(await link.readLines({ image }), [line]);
     assert.deepEqual(readBytes, [JPEG_BYTES]);
     assert.deepEqual([...image], JPEG_BYTES);
+    link.dispose();
+  });
+
+  it("gives up on a worker that never answers and restarts it for the next grab", async ctx => {
+    ctx.mock.timers.enable({ apis: ["setTimeout"] });
+    const hung = Promise.withResolvers<void>();
+    const { link, lifecycle, logged, spawnCount } = connect({
+      screenCapture: {
+        grab: () =>
+          hung.promise.then(() => ({
+            jpeg: new Uint8Array(JPEG_BYTES),
+            width: FRAME_WIDTH,
+            height: FRAME_HEIGHT
+          })),
+        dispose() {}
+      }
+    });
+    let terminated = 0;
+    Object.assign(lifecycle, {
+      terminate() {
+        terminated += 1;
+      }
+    });
+    const stuck = link.grab({
+      monitor: MONITOR,
+      detail: ScreenDetail.LIGHT
+    });
+    const failed = assert.rejects(stuck, /did not answer/);
+    ctx.mock.timers.tick(CAPTURE_TIMEOUT_MS);
+    await failed;
+    assert.equal(terminated, 1);
+    assert.match(logged.join(" "), /timed out/);
+
+    const retried = link.grab({
+      monitor: MONITOR,
+      detail: ScreenDetail.LIGHT
+    });
+    assert.equal(spawnCount(), 2);
+    hung.resolve();
+    await retried;
     link.dispose();
   });
 

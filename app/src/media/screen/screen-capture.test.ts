@@ -9,7 +9,7 @@ import type { EncodeRequest } from "./frame/jpeg-encoder.ts";
 import { createScreenCapture } from "./screen-capture.ts";
 import type { FrameEncoder, PixelGrabber } from "./screen-capture.ts";
 
-const NUMBER_0_POINT_85 = 0.85;
+const NUMBER_0_POINT_9 = 0.9;
 const NUMBER_0_POINT_7 = 0.7;
 const NUMBER_3840 = 3840;
 const HEX_D8 = 0xd8;
@@ -146,7 +146,7 @@ describe("screen capture", () => {
     assert.equal(areas[0]?.width, NUMBER_3840);
   });
 
-  it("shrinks light to 1280 and encodes at 0.70, sharp to 2200 at 0.85", async () => {
+  it("shrinks light to 1280 and encodes at 0.70, keeps sharp at full size at 0.90", async () => {
     const { screenCapture, requests, sizes } = setup();
     await screenCapture.grab({
       monitor: MONITOR,
@@ -162,13 +162,13 @@ describe("screen capture", () => {
         height: 720
       },
       {
-        width: 2200,
-        height: 1237
+        width: 3840,
+        height: 2160
       }
     ]);
     assert.deepEqual(
       requests.map(request => request.quality),
-      [NUMBER_0_POINT_7, NUMBER_0_POINT_85]
+      [NUMBER_0_POINT_7, NUMBER_0_POINT_9]
     );
   });
 

@@ -11,7 +11,11 @@ export interface CaptureWorker {
   on(event: "message", listener: (message: unknown) => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
   on(event: "exit", listener: (exitCode: number) => void): unknown;
+  terminate?(): unknown;
 }
+
+// A grab or text read that takes longer than this is taken for a wedged worker
+export const CAPTURE_TIMEOUT_MS = 15_000;
 
 type Answer = Exclude<CaptureReply, { kind: typeof CaptureReplyKind.FAILED }>;
 
@@ -43,6 +47,9 @@ function linesOf(answer: Answer) {
   return answer.lines satisfies OcrLine[];
 }
 
+/** The worker ended under a request: the next request starts a new one, so the request can be asked again. */
+class WorkerEndedError extends Error {}
+
 // Screen capture and OCR on a worker thread of their own: the GDI grab of a large display, the JPEG
 // encode and the text recognition (Windows OCR, the LiteRT Hebrew model) take from a hundred
 // milliseconds to seconds, which on the caller's thread freezes the pill. The caller only posts the
@@ -60,9 +67,9 @@ export function createScreenCaptureWorker({
   let nextId = 0;
   let isDisposed = false;
 
-  function failAll(message: string) {
+  function failAll(error: Error) {
     for (const { reject } of pending.values()) {
-      reject(new Error(message));
+      reject(error);
     }
 
     pending.clear();
@@ -99,9 +106,22 @@ export function createScreenCaptureWorker({
         worker = undefined;
       }
 
-      failAll(`The screen capture worker ended (exit code ${exitCode})`);
+      failAll(new WorkerEndedError(`The screen capture worker ended (exit code ${exitCode})`));
     });
     return started;
+  }
+
+  // A worker that never answers would leave the caller awaiting forever (the frame loop skips every
+  // tick behind a grab that never ends, so the model sits on one frame). Fail what waits and start over.
+  function recycle({ asked, id }: { asked: CaptureWorker; id: number }) {
+    log(`screen capture worker: request ${id} timed out after ${CAPTURE_TIMEOUT_MS} ms, restarting it`);
+    const isCurrent = worker === asked;
+    if (isCurrent) {
+      worker = undefined;
+    }
+
+    failAll(new Error(`The screen capture worker did not answer in ${CAPTURE_TIMEOUT_MS} ms`));
+    asked.terminate?.();
   }
 
   function ask(command: AskedCommand) {
@@ -112,28 +132,52 @@ export function createScreenCaptureWorker({
     worker ??= start();
     nextId += 1;
     const id = nextId;
+    const asked = worker;
     const answer = new Promise<Answer>((resolve, reject) => {
+      const timer = setTimeout(
+        () =>
+          recycle({
+            asked,
+            id
+          }),
+        CAPTURE_TIMEOUT_MS
+      );
       pending.set(id, {
-        resolve,
-        reject
+        resolve(value) {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject(error) {
+          clearTimeout(timer);
+          reject(error);
+        }
       });
     });
-    worker.postMessage({
+    asked.postMessage({
       ...command,
       id
     });
     return answer;
   }
 
+  // A grab the worker ended under (in dev it restarts when a file it loaded is saved) is asked once
+  // more of the next worker, so Gemini never misses a frame to a restart
   async function grab({ monitor, region, detail }: GrabRequest) {
-    return frameOf(
-      await ask({
-        kind: CaptureCommandKind.GRAB,
-        monitor,
-        region,
-        detail
-      })
-    );
+    const command = {
+      kind: CaptureCommandKind.GRAB,
+      monitor,
+      region,
+      detail
+    } as const;
+    const answer = await ask(command).catch(async (error: unknown) => {
+      const isRestart = error instanceof WorkerEndedError && !isDisposed;
+      if (!isRestart) {
+        throw error;
+      }
+
+      return ask(command);
+    });
+    return frameOf(answer);
   }
 
   // All text lines of an encoded picture, as ocr.ts's readLines reads them, on the worker's thread.

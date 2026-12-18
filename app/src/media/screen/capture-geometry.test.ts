@@ -19,14 +19,14 @@ const SECOND: Monitor = {
 };
 
 describe("detail settings", () => {
-  it("light is 1280 pixels at 0.70, sharp 2200 at 0.85, as ScreenGrabber.cs had them", () => {
+  it("light is 1280 pixels at 0.70, sharp is full resolution at 0.90", () => {
     assert.deepEqual(DETAIL_SETTINGS[ScreenDetail.LIGHT], {
       maxEdge: 1280,
       quality: 0.7
     });
     assert.deepEqual(DETAIL_SETTINGS[ScreenDetail.SHARP], {
-      maxEdge: 2200,
-      quality: 0.85
+      maxEdge: Number.POSITIVE_INFINITY,
+      quality: 0.9
     });
   });
 
