@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { installedExtensionDir } from "@gemini-live/protocol/app-data";
 import { z } from "@gemini-live/protocol/zod";
 import { defineConfig } from "wxt";
 
@@ -27,14 +28,34 @@ const { version } = z
   .looseObject({ version: z.string() })
   .parse(JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8")));
 
+const MANIFEST_FILE = "manifest.json";
+
+// The name of the build the browsers load now, from the folder the app installs it to
+function installedVersionName() {
+  const manifestFile = path.join(installedExtensionDir(), MANIFEST_FILE);
+  if (!existsSync(manifestFile)) {
+    return undefined;
+  }
+
+  const manifest = z
+    .looseObject({ version_name: z.string() })
+    .safeParse(JSON.parse(readFileSync(manifestFile, "utf8")));
+  return manifest.data?.version_name;
+}
+
 /**
  * The version, plus an id unique to this build: the running extension compares it with the one in
  * its folder (src/lib/session/self-update.ts), so every new build the app ships is noticed. A dev
- * build keeps one name: a changed manifest makes the dev run reload the extension, and a dev build
- * that changed only the logic is swapped in live with no reload.
+ * build takes the name of the build the browsers already run: a changed manifest makes the dev run
+ * reload the extension (Chrome reads it only on load), so a dev run taking over an installed app, or
+ * a save that changed only the logic, swaps the code in live with no reload.
  */
 function versionName(mode: string) {
-  return mode === DEV_MODE ? `${version} dev` : `${version} build ${Date.now().toString(BUILD_ID_RADIX)}`;
+  if (mode === DEV_MODE) {
+    return installedVersionName() ?? `${version} dev`;
+  }
+
+  return `${version} build ${Date.now().toString(BUILD_ID_RADIX)}`;
 }
 
 // WXT loads its config from the default export.

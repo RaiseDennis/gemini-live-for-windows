@@ -1,7 +1,8 @@
 import fileSystem from "node:fs";
 import path from "node:path";
 
-import { browserDir } from "@/lib/paths.ts";
+import { browserDir } from "@gemini-live/protocol/app-data";
+
 import { argHandle, argI64, argU32, argU64, bindFunction, Win32Type } from "@/win32/bind.ts";
 
 import { FAST_PATH_PROPERTY, optIntoFastPath, WM_COPILOT } from "./fast-path.ts";

@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import { installedExtensionDir } from "@gemini-live/protocol/app-data";
 import { PageScriptName } from "@gemini-live/protocol/page-scripts";
 import { z } from "@gemini-live/protocol/zod";
 import { defineConfig, ThreadFormat } from "winui-svelte/config";
@@ -11,7 +12,6 @@ import { copyBuildAssets } from "../scripts/copy-build-assets.ts";
 import { aliasPlugin } from "./alias.ts";
 import { nodeResolvePlugin } from "./node-resolve-plugin.ts";
 import { BRIDGE_FILES } from "./src/google/web-host/bridge-script.ts";
-import { installedExtensionDir } from "./src/lib/paths.ts";
 import { WorkerEntry } from "./src/wiring/dev/worker-entries.ts";
 
 const PROJECT_ROOT = import.meta.dirname;

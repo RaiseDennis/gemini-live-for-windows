@@ -1,11 +1,11 @@
 import fileSystem from "node:fs/promises";
 import path from "node:path";
 
+import { installedExtensionDir } from "@gemini-live/protocol/app-data";
 import { devParts } from "winui-svelte/dev/runtime";
 
 import { log } from "@/core/log/log.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { installedExtensionDir } from "@/lib/paths.ts";
 
 import { type BrowserPageRequest, type OpenBrowserPage, openBrowserPage } from "./browser-page.ts";
 import { type BrowserProfile, signedInBrowser } from "./signed-in-browser.ts";

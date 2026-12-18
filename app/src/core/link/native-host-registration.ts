@@ -1,11 +1,11 @@
 import path from "node:path";
 
+import { browserDir } from "@gemini-live/protocol/app-data";
 import { EXTENSION_ORIGIN, type LinkInfo, NATIVE_HOST_NAME } from "@gemini-live/protocol/link";
 
 import { log } from "@/core/log/log.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { browserDir } from "@/lib/paths.ts";
 import { runRegExe } from "@/lib/windows/windows-commands.ts";
 
 import { writeLinkFile } from "./link-file.ts";
