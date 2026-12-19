@@ -7,9 +7,10 @@ import { GlicMessage, PageError } from "@/google/protocols/glic.ts";
 
 import { GlicHostEventKind } from "./glic-events.ts";
 import { cookie, flush, pageSends, RECONNECT_GRACE_MS, REFRESH_GRACE_MS, setup } from "./glic-host-harness.ts";
+import { START_DEADLINE_MS } from "./glic-lifecycle.ts";
 
 beforeEach(() => {
-  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
 });
 
 afterEach(() => {
@@ -54,6 +55,18 @@ describe("starting Live", () => {
       type: GlicMessage.READY
     });
     await started;
+  });
+
+  test("gives up on a page that never boots, and loads it afresh", async () => {
+    const { host, factory, events } = setup({ saved: [cookie("SID")] });
+    await host.warmUp();
+    const started = host.start();
+    const loads = factory.latest?.navigations.length ?? 0;
+
+    mock.timers.tick(START_DEADLINE_MS);
+    await assert.rejects(started, /didn't start/);
+    assert.equal(events.at(-1)?.kind, GlicHostEventKind.FAILED);
+    assert.equal(factory.latest?.navigations.length, loads + 1);
   });
 
   test("with no session it asks the extension and says the setup is needed", async () => {

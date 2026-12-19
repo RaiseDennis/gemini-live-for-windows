@@ -11,6 +11,9 @@ import { GLIC_URL, type GlicWebHost } from "./glic-web-host.ts";
 import type { GlicSession } from "./session/glic-session.ts";
 
 const SEVERAL_BROWSERS_NOTICE = "Keep the Gemini Live extension on in only one browser";
+// Longer than the page's own two deadlines together (15 s to boot, 30 s to start)
+export const START_DEADLINE_MS = 50_000;
+const DID_NOT_START_MESSAGE = "Gemini didn't start. Try again.";
 
 // Warming the page up, starting and stopping Live on it
 export function createGlicLifecycle({
@@ -67,12 +70,37 @@ export function createGlicLifecycle({
     onSeveralBrowsers(isSeveral).catch(error => log.write(`glic: ${errorMessage(error)}`));
   });
 
-  // Starts Live; completes once Gemini is actually listening. No timeout: the page reports its own
-  // start failure, and waiting for the browser's Google session can legitimately take a while.
+  // Starts Live; completes once Gemini is actually listening. The page reports its own failures, but only
+  // while it runs, and one reported before Live was wanted is dropped. So a start also has a deadline,
+  // which logs where the page ended up and loads it afresh for the next try. Waiting for a Google
+  // session can take a while, so that isn't counted.
   function start() {
     state.isActive = true;
     state.ready = createDeferred<void>();
     const pending = state.ready.promise;
+    const { ready } = state;
+    const deadline = setInterval(() => {
+      const isWaitingForSession = state.isUnavailable || !hasSession(state.session) || link.isInSeveralBrowsers;
+      if (isWaitingForSession) {
+        return;
+      }
+
+      const page = URL.parse(webHost.core?.source ?? "");
+      log.write(`glic: start timed out, booted=${state.isBooted}, page=${page?.host}${page?.pathname}`);
+      ready.reject(new Error(DID_NOT_START_MESSAGE));
+      events.emit({
+        kind: GlicHostEventKind.FAILED,
+        message: DID_NOT_START_MESSAGE
+      });
+      state.isBooted = false;
+      webHost.core?.navigate(GLIC_URL);
+    }, START_DEADLINE_MS);
+    function clear() {
+      clearInterval(deadline);
+    }
+
+    pending.then(clear, clear);
+
     if (link.isInSeveralBrowsers) {
       announceSeveralBrowsers();
     } else if (!webHost.core) {
