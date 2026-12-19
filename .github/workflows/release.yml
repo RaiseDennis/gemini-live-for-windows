@@ -12,7 +12,7 @@ on:
   push:
     tags:
       - "v*"
-  # A manual run builds winui-svelte and type-checks the app against it, and releases nothing
+  # A run that is not for a tag also type-checks the app and builds the release files, and releases nothing
   workflow_dispatch:
 
 permissions:
@@ -39,28 +39,10 @@ jobs:
       # The app links winui-svelte from beside the repository (link:../winui-svelte), so the release
       # builds it there from a pinned commit, the way winui-svelte's own CI does: dist, the x64
       # native addons and the shell server
-      - name: Check out winui-svelte beside the repository
-        shell: pwsh
-        run: |
-          git clone --filter=blob:none https://github.com/avi12/winui-svelte ../winui-svelte
-          if ($LASTEXITCODE) { throw 'cloning winui-svelte failed' }
-          git -C ../winui-svelte checkout --detach $env:WINUI_SVELTE_SHA
-          if ($LASTEXITCODE) { throw "winui-svelte has no commit $env:WINUI_SVELTE_SHA" }
-      - uses: pnpm/action-setup@v6
+      - uses: ./.github/actions/winui-svelte
         with:
-          package_json_file: ../winui-svelte/package.json
-      - name: Install winui-svelte's dependencies
-        working-directory: ../winui-svelte
-        run: pnpm install --frozen-lockfile
-      - name: Restore the Windows App SDK and generate winui-svelte's bindings
-        working-directory: ../winui-svelte
-        run: pnpm restore
-      - name: Build winui-svelte
-        working-directory: ../winui-svelte
-        run: pnpm build
-      - name: Build winui-svelte's native addons and shell server
-        working-directory: ../winui-svelte
-        run: pnpm build:native:x64
+          sha: ${{ env.WINUI_SVELTE_SHA }}
+          token: ${{ github.token }}
       - name: Type-check the app against winui-svelte
         if: github.ref_type != 'tag'
         run: |
@@ -79,7 +61,6 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME does not match the manifest's $short."
           }
       - name: Restore the signing certificate and the extension key
-        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
@@ -93,7 +74,6 @@ jobs:
           New-Item -ItemType Directory keys -Force | Out-Null
           Set-Content keys/chrome.pem $env:CHROME_PEM
       - name: Build and sign the release files
-        if: github.ref_type == 'tag'
         shell: pwsh
         run: ./scripts/install.ps1 -Mode Release
       - name: Attach them to the release

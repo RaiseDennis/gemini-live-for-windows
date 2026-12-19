@@ -44,7 +44,7 @@ $sectionOfType = @{
     perf = 'Faster'
 }
 
-$previous = git describe --tags --abbrev=0 "$Tag^" 2>$null
+$previous = git describe --tags --match 'v*' --abbrev=0 "$Tag^" 2>$null
 $range = if ($LASTEXITCODE -eq 0) { "$previous..$Tag" } else { $Tag }
 $subjects = git log --no-merges --format=%s $range
 if ($LASTEXITCODE) { throw "Could not read the commits of $range" }
