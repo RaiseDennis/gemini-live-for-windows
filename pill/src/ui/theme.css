@@ -23,6 +23,9 @@
   --live-on-mic: #1d1b20;
   --live-wave: #79747e;
   --live-primary: #0b57d0;
+  /* The blue of the border Chrome draws for Gemini (the first of glic's shader colours), in both themes:
+     https://github.com/chromium/chromium/blob/5bdc9b01b775baaaee075405c56303c95d97867e/chrome/common/chrome_features.cc#L951 */
+  --live-glic-blue: #3186ff;
   --live-share: #d3e3fd;
   --live-on-share: #041e49;
   /* The muted mic as Gemini Live on Android draws it (its Lumi colours): a faint neutral wash
@@ -356,7 +359,7 @@ text-block {
 }
 
 .share-frame {
-  background-color: var(--live-primary);
+  background-color: var(--live-glic-blue);
 }
 
 .live-display-frame {
