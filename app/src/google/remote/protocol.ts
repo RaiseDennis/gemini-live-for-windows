@@ -1,4 +1,4 @@
-import { googleAccountSchema, namedSchema, regionSchema } from "@gemini-live/protocol/view";
+import { ConnectionMethod, googleAccountSchema, namedSchema, regionSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import type { ProtocolWithReturn } from "winui-svelte/messaging";
 
@@ -21,6 +21,8 @@ export const GoogleMessage = {
   LIST_MICROPHONES: "google/listMicrophones",
   SELECT_MICROPHONE: "google/selectMicrophone",
   SIGN_IN: "google/signIn",
+  SIGN_OUT: "google/signOut",
+  SET_GOOGLE_WAY: "google/setGoogleWay",
   // UI worker to the main thread
   EVENT: "google/event",
   EXTENSION_NEEDED: "google/extensionNeeded",
@@ -50,6 +52,9 @@ type UseCamera = z.infer<typeof useCameraSchema>;
 
 export const selectMicrophoneSchema = z.object({ id: z.string().nullable() });
 type SelectMicrophone = z.infer<typeof selectMicrophoneSchema>;
+
+export const setGoogleWaySchema = z.object({ way: z.enum([ConnectionMethod.SIGN_IN, ConnectionMethod.EXTENSION]) });
+type SetGoogleWay = z.infer<typeof setGoogleWaySchema>;
 
 // The yes or no a question is answered with
 export const flagReplySchema = z.boolean();
@@ -114,6 +119,8 @@ export interface GoogleProtocol {
   [GoogleMessage.LIST_MICROPHONES]: ProtocolWithReturn<void, Microphones>;
   [GoogleMessage.SELECT_MICROPHONE]: ProtocolWithReturn<SelectMicrophone, void>;
   [GoogleMessage.SIGN_IN]: ProtocolWithReturn<void, void>;
+  [GoogleMessage.SIGN_OUT]: ProtocolWithReturn<void, void>;
+  [GoogleMessage.SET_GOOGLE_WAY]: ProtocolWithReturn<SetGoogleWay, void>;
   [GoogleMessage.EVENT]: ProtocolWithReturn<EngineEvent, void>;
   [GoogleMessage.EXTENSION_NEEDED]: ProtocolWithReturn<ExtensionNeeded, void>;
   [GoogleMessage.SIGNED_IN]: ProtocolWithReturn<SignedIn, void>;

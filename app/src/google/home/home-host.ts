@@ -97,6 +97,10 @@ export function createHomeHost({
 
   return {
     warmUp: () => webHost.ensureCore(),
+    async signOut() {
+      await webHost.ensureCore();
+      webHost.core?.clearCookies();
+    },
     async setLights(isOn: boolean) {
       await ensureHome({
         webHost,

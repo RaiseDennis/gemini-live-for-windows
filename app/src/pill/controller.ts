@@ -194,6 +194,7 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
     name: "asking whether the extension is linked"
   });
   deps.microphones.select(deps.settings.microphoneId);
+  deps.google.setGoogleWay(deps.settings.googleWay);
   state.displays = deps.displays.all();
   state.isScreenReaderOn = deps.screenReader.isOn();
   changed();

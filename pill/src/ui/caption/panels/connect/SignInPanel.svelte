@@ -40,18 +40,31 @@
 
 {#snippet actions()}
   {#if view.isSignInDone}
-    <ChipButton
-      glyph={Glyph.CHECK}
-      helpText="Uses this Google account with Gemini Live"
-      label={CONTINUE_LABEL}
-      onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_GOOGLE })}
-    />
-    <ChipButton
-      glyph={Glyph.ACCOUNT}
-      helpText="Opens the Google sign-in window to pick another account"
-      label="Switch account"
-      onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
-    />
+    <!-- Going on, then under it what changes the account: three chips are wider than the card -->
+    <stack-panel class="signed-in">
+      <stack-panel class="chips">
+        <ChipButton
+          glyph={Glyph.CHECK}
+          helpText="Uses this Google account with Gemini Live"
+          label={CONTINUE_LABEL}
+          onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_GOOGLE })}
+        />
+      </stack-panel>
+      <stack-panel class="chips">
+        <ChipButton
+          glyph={Glyph.ACCOUNT}
+          helpText="Opens the Google sign-in window to pick another account"
+          label="Switch account"
+          onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
+        />
+        <ChipButton
+          glyph={Glyph.CLOSE}
+          helpText="Signs Gemini Live out of this Google account"
+          label="Disconnect"
+          onclick={() => sendAction({ kind: PillActionKind.DISCONNECT_GOOGLE })}
+        />
+      </stack-panel>
+    </stack-panel>
   {:else}
     <ChipButton
       glyph={Glyph.LAUNCH}
@@ -82,5 +95,17 @@
 
   .live-choice-name {
     align-self: center;
+  }
+
+  .signed-in {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .chips {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
   }
 </style>

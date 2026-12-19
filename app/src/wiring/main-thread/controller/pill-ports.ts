@@ -75,7 +75,10 @@ export function createGooglePort({
   google
 }: {
   extensionDirectory: string;
-  google: Pick<GoogleLink, "signIn" | "onSignedIn" | "onExtensionLinkChanged" | "isExtensionLinked">;
+  google: Pick<
+    GoogleLink,
+    "signIn" | "signOut" | "setGoogleWay" | "onSignedIn" | "onExtensionLinkChanged" | "isExtensionLinked"
+  >;
 }) {
   const port: GooglePort = {
     beginExtensionSetup: ({ isPageOpened }) =>
@@ -84,6 +87,8 @@ export function createGooglePort({
         isPageOpened
       }),
     signIn: () => google.signIn(),
+    signOut: () => google.signOut(),
+    setGoogleWay: way => google.setGoogleWay(way),
     onSignedIn: listener => google.onSignedIn(listener),
     onExtensionLinkChanged: listener => google.onExtensionLinkChanged(listener),
     isExtensionLinked: () => google.isExtensionLinked()

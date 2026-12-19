@@ -149,6 +149,8 @@ describe("createSessionHub", () => {
     });
 
     hub.adoptLocalSession([cookie({ name: "SID" })]);
+    // The extension chosen afterwards
+    hub.setGoogleWay("extension");
     for (const listener of extensionCookies) {
       listener([cookie({ name: "__Secure-1PSID" })]);
     }

@@ -240,7 +240,13 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
       signIn() {
         calls.push("signInGoogle");
         return Promise.resolve();
-      }
+      },
+      signOut() {
+        calls.push("signOutGoogle");
+        return Promise.resolve();
+      },
+      // Not logged: it follows the saved setting, which the tests read directly
+      setGoogleWay: () => undefined
     },
     microphones: {
       list: () => Promise.resolve(world.microphones),

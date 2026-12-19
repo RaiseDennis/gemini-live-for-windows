@@ -59,6 +59,8 @@ export interface WebViewCore {
   // Answers every request matching the filter with an empty 204 while shouldBlock allows it
   blockRequests(options: BlockRequestsOptions): void;
   setCookies(cookies: readonly BrowserCookie[]): void;
+  // Every cookie of this WebView2's profile, so whoever was signed in on it no longer is
+  clearCookies(): void;
   // Reads Google auth cookies currently held by this WebView2 profile; absent on fakes that don't seed any
   readGoogleCookies?: () => Promise<readonly BrowserCookie[]>;
   // A DevTools protocol call; its result is not needed by any caller

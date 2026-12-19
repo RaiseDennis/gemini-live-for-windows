@@ -1,4 +1,4 @@
-import type { GoogleAccount } from "@gemini-live/protocol/view";
+import type { GoogleAccount, GoogleWay } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
@@ -14,6 +14,7 @@ import {
   engineRefSchema,
   liveEventSchema,
   selectMicrophoneSchema,
+  setGoogleWaySchema,
   setMutedSchema,
   setRegionSchema,
   shareSchema,
@@ -24,6 +25,8 @@ import {
 export interface GoogleHostServices {
   createEngine(monitor: Monitor): LiveEngine;
   signIn(): Promise<void>;
+  signOut(): Promise<void>;
+  setGoogleWay(way: GoogleWay): void;
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
   readonly isExtensionLinked: boolean;
   onExtensionLinkChanged(listener: (isLinked: boolean) => void): () => void;
@@ -102,6 +105,11 @@ function serveHandlers({
       services
     }),
     messaging.onMessage(GoogleMessage.SIGN_IN, () => services.signIn()),
+    messaging.onMessage(GoogleMessage.SIGN_OUT, () => services.signOut()),
+    messaging.onMessage(GoogleMessage.SET_GOOGLE_WAY, message => {
+      const { way } = unwrapParsed(setGoogleWaySchema.safeParse(message.data));
+      services.setGoogleWay(way);
+    }),
     messaging.onMessage(GoogleMessage.EXTENSION_LINK_STATE, () => services.isExtensionLinked),
     services.onExtensionLinkChanged(isLinked =>
       messaging.notify(GoogleMessage.EXTENSION_LINK, {

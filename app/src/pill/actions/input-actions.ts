@@ -14,7 +14,7 @@ import {
   openSignInSteps,
   signInGoogle
 } from "@/pill/menus/connect/setup-panels.ts";
-import { continueWithGoogle, useGoogleEngine } from "@/pill/menus/connect/use-google-engine.ts";
+import { continueWithGoogle, disconnectGoogle, useGoogleEngine } from "@/pill/menus/connect/use-google-engine.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
 
 // Backs out of the prompt to the choices, where another way to connect can be picked; the engine
@@ -84,6 +84,9 @@ export async function applyInputAction({ context, action }: { context: PillConte
         context,
         way: ConnectionMethod.SIGN_IN
       });
+      return true;
+    case PillActionKind.DISCONNECT_GOOGLE:
+      await disconnectGoogle(context);
       return true;
     // Back from the sign-in step to the choices; the window itself is closed by the person
     case PillActionKind.CANCEL_SIGN_IN:

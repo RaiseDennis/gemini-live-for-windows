@@ -120,6 +120,9 @@ function startExtensionSteps({ context, isPageOpened }: { context: PillContext; 
     return;
   }
 
+  // Opening the extension's steps asks for its session, which is ignored otherwise. It is saved as the
+  // way in use only on continuing with it
+  context.deps.google.setGoogleWay(ConnectionMethod.EXTENSION);
   runInBackground({
     context,
     task: showExtensionSteps({

@@ -101,6 +101,9 @@ function createFakeCore({
     setCookies(saved) {
       cookies.push([...saved]);
     },
+    clearCookies() {
+      cookies.length = 0;
+    },
     async callDevTools(request) {
       devTools.push(request);
     }

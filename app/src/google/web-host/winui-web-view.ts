@@ -209,6 +209,9 @@ function bindActions({
         setCookie(cookie);
       }
     },
+    clearCookies() {
+      core.cookieManager.deleteAllCookies();
+    },
     readGoogleCookies: () =>
       readGoogleCookies({
         control,

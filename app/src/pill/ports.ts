@@ -48,6 +48,10 @@ export interface GooglePort {
   beginExtensionSetup(options: { isPageOpened: boolean }): Promise<string>;
   // Opens the in-app WebView2 Google sign-in window
   signIn(): Promise<void>;
+  // Forgets the Google session the app holds
+  signOut(): Promise<void>;
+  // Which Google way is chosen: the extension's session is taken only while it is the one
+  setGoogleWay(way: GoogleWay): void;
   // Called when the sign-in window finishes: who signed in, or null when Google did not say
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
   // Whether the browser extension is linked to the app: the only thing that makes it a way in use

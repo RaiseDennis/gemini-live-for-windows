@@ -207,6 +207,7 @@ export async function createGoogleServices({
 
   const parts = {
     link,
+    setGoogleWay: hub.setGoogleWay,
     signIn,
     signedIn,
     view,
@@ -224,6 +225,7 @@ export async function createGoogleServices({
 
 function googleServices({
   link,
+  setGoogleWay,
   signIn,
   signedIn,
   view,
@@ -232,6 +234,7 @@ function googleServices({
   log
 }: {
   link: ReturnType<typeof createSessionLink>;
+  setGoogleWay: ReturnType<typeof createSessionHub>["setGoogleWay"];
   signIn: ReturnType<typeof createGoogleSignIn>;
   signedIn: ReturnType<typeof createEmitter<GoogleAccount | null>>;
   view: ReturnType<typeof createSharedView>;
@@ -247,6 +250,11 @@ function googleServices({
     },
     stop: () => link.stop(),
     signIn: () => signIn.open(),
+    setGoogleWay,
+    // The sign-in window shares the Gemini page's profile, so clearing that one signs it out too
+    async signOut() {
+      await Promise.all([home.signOut(), glic.signOut()]);
+    },
     // Who signed in, each time the sign-in window finishes
     onSignedIn: signedIn.subscribe,
     get isExtensionLinked() {

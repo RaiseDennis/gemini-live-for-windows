@@ -1,4 +1,4 @@
-import type { GoogleAccount } from "@gemini-live/protocol/view";
+import type { GoogleAccount, GoogleWay } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
@@ -217,6 +217,8 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
   return {
     createEngine,
     signIn: () => messaging.sendMessage(GoogleMessage.SIGN_IN),
+    signOut: () => messaging.sendMessage(GoogleMessage.SIGN_OUT),
+    setGoogleWay: (way: GoogleWay) => messaging.notify(GoogleMessage.SET_GOOGLE_WAY, { way }),
     onSignedIn: signedIn.subscribe,
     onExtensionLinkChanged: extensionLink.subscribe,
     async isExtensionLinked() {

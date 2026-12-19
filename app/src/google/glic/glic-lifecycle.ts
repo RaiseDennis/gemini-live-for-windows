@@ -108,8 +108,22 @@ export function createGlicLifecycle({
     return commands.sendMuted(isMuted);
   }
 
+  // Forgets the Google session, saved and in the page, and loads the page signed out
+  async function signOut() {
+    state.session = [];
+    state.sessionPrint = fingerprint([]);
+    state.isBooted = false;
+    state.isUnavailable = false;
+    await store.save([]);
+    // The profile keeps its cookies across runs, so it is cleared even if the page is not up yet
+    await webHost.ensureCore();
+    webHost.core?.clearCookies();
+    webHost.core?.navigate(GLIC_URL);
+  }
+
   return {
     warmUp,
+    signOut,
     start,
     stop,
     setMicrophone,

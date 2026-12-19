@@ -41,6 +41,8 @@ function setup() {
       signIns.push(1);
       return Promise.resolve();
     },
+    signOut: () => Promise.resolve(),
+    setGoogleWay: () => undefined,
     onSignedIn: () => () => undefined,
     isExtensionLinked: false,
     onExtensionLinkChanged: () => () => undefined,

@@ -147,6 +147,15 @@ describe("starting Live", () => {
     assert.equal(factory.latest?.navigations.length, loadsSignedOut + 1);
   });
 
+  test("signing out clears the page's cookies and the saved session", async () => {
+    const { host, factory, saves } = setup({ saved: [cookie("SID")] });
+    await host.warmUp();
+
+    await host.signOut();
+    assert.deepEqual(factory.latest?.cookies, []);
+    assert.deepEqual(saves.at(-1), []);
+  });
+
   test("reloads a booted page when the signed-in Google account changes, not on routine rotation", async () => {
     const { host, factory, adopt } = setup({ saved: [cookie("SID")] });
     await host.warmUp();
