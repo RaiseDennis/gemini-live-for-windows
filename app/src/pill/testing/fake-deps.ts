@@ -372,6 +372,7 @@ export function createFakeDeps({
         })
     },
     openExternal: uri => calls.push(`open ${uri}`),
+    openLogFolder: () => calls.push("openLogFolder"),
     pageTitle: () => Promise.resolve(undefined),
     copyText(text) {
       calls.push(`copy ${text}`);

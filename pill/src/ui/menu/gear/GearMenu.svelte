@@ -35,6 +35,11 @@
     <EnginePicker />
     <MenuFlyoutSeparator />
     <UpdateItems />
+    <MenuFlyoutItem onclick={() => sendAction({ kind: PillActionKind.OPEN_LOG_FOLDER })} text="Open log folder">
+      {#snippet icon()}
+        <MenuIcon glyph={Glyph.LAUNCH} />
+      {/snippet}
+    </MenuFlyoutItem>
     <MenuFlyoutItem onclick={() => sendAction({ kind: PillActionKind.QUIT })} text="Quit Gemini Live">
       {#snippet icon()}
         <MenuIcon glyph={Glyph.POWER} />

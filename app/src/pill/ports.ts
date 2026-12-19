@@ -145,6 +145,8 @@ export interface PillDeps {
   cameraAccess: CameraAccessPort;
   chromium: ChromiumPort;
   openExternal(uri: string): void;
+  // Shows the folder of log.txt in Explorer
+  openLogFolder(): void;
   // A web page's own title, read from the page; undefined when it cannot be had
   pageTitle(uri: string): Promise<string | undefined>;
   // Puts text on the clipboard; the pill's own window cannot, as it never takes focus

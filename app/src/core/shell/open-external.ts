@@ -15,6 +15,14 @@ export function openFile({ filePath, launch = launchDetached }: { filePath: stri
   });
 }
 
+export function openFolder({ folderPath, launch = launchDetached }: { folderPath: string; launch?: Launch }) {
+  launch({
+    file: OPENER,
+    args: [folderPath],
+    isWindowShown: true
+  });
+}
+
 // Only web addresses: a link in a caption must never start a program
 export function openExternal({ uri, launch = launchDetached }: { uri: string; launch?: Launch }) {
   const address = URL.parse(uri);

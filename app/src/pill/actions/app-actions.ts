@@ -29,6 +29,9 @@ export async function applyAppAction({ context, action }: { context: PillContext
         isOn: action.isOn
       });
       return true;
+    case PillActionKind.OPEN_LOG_FOLDER:
+      context.deps.openLogFolder();
+      return true;
     case PillActionKind.QUIT:
       runInBackground({
         context,
