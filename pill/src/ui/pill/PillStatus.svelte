@@ -57,7 +57,10 @@
   {#key middleKey}
     <border
       class="status"
-      in:fade={{ duration: Motion.STANDARD_MILLISECONDS }}
+      in:fade={{
+        delay: Motion.SWAP_OUT_MILLISECONDS,
+        duration: Motion.STANDARD_MILLISECONDS
+      }}
       out:fade={{ duration: Motion.SWAP_OUT_MILLISECONDS }}
     >
       {#if isShowingWaveform}
