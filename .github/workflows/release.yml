@@ -20,7 +20,7 @@ permissions:
 
 env:
   # The winui-svelte commit the release builds against; move it forward with the app
-  WINUI_SVELTE_SHA: 00d9ac595fbca7895a7b4bcb802e3d1812691100
+  WINUI_SVELTE_SHA: 3a524da75f9ec6cb9b0577c1f06225442a0b0d26
 
 jobs:
   release:
