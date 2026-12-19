@@ -241,6 +241,8 @@ text-block {
 /* One way among several, a whole row that is the button: a tinted icon, a name and its one line.
    Every colour is a theme token, so it reads the same in light and dark */
 .live-choice {
+  /* A button centres what it holds at its own width; the row's parts line up only when it gets all of it */
+  justify-content: stretch;
   padding: 10px 16px 10px 10px;
   border-color: var(--live-outline-variant);
   border-width: 1px;
