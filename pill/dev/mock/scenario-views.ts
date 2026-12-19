@@ -16,7 +16,8 @@ export const ScenarioName = {
   UPDATE_AVAILABLE: "updateAvailable",
   CAMERA_SHARED: "cameraShared",
   EXTENSION_NEEDED: "extensionNeeded",
-  EXTENSION_SETUP: "extensionSetup"
+  EXTENSION_SETUP: "extensionSetup",
+  STREAMING: "streaming"
 } as const;
 
 export type ScenarioName = (typeof ScenarioName)[keyof typeof ScenarioName];
@@ -154,6 +155,8 @@ const EXTENSION_NEEDED: PillView = {
 
 export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
   [ScenarioName.IDLE]: IDLE,
+  // Starts bare; the mock host then streams a question and its answer into it (mock-host.ts)
+  [ScenarioName.STREAMING]: IDLE,
   [ScenarioName.LISTENING]: {
     ...IDLE,
     glow: {

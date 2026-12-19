@@ -18,6 +18,12 @@ const LEVEL_SWING = 0.2;
 const LEVEL_BASE = 0.22;
 const SPEECH_PERIOD_TICKS = 40;
 const SPEECH_PAUSE_TICKS = 12;
+const STREAM_TICK_MILLISECONDS = 200;
+const STREAM_DELAY_TICKS = 10;
+const STREAMED_ANSWER =
+  "Based on what's on your screen, I can assist you with technical projects, like understanding or " +
+  "troubleshooting software repositories. I can summarize documentation, help navigate complex topics, " +
+  "or assist with general research and daily tasks.";
 
 function levelAt(tick: number) {
   const isPause = tick % SPEECH_PERIOD_TICKS < SPEECH_PAUSE_TICKS;
@@ -79,6 +85,37 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
     }, LEVEL_TICK_MILLISECONDS);
   }
 
+  // A conversation arriving as it does live: the question, then the answer a few words at a time
+  function animateStream(base: PillView) {
+    const words = STREAMED_ANSWER.split(" ");
+    let tick = 0;
+    levelTimer = setInterval(() => {
+      tick += 1;
+      const shown = tick - STREAM_DELAY_TICKS;
+      const isWaiting = shown < 0;
+      if (isWaiting) {
+        return;
+      }
+
+      const question = {
+        id: "line-1",
+        text: "What can you do?",
+        isUser: true,
+        isNote: false
+      };
+      const answer = {
+        id: "line-2",
+        text: words.slice(0, shown).join(" "),
+        isUser: false,
+        isNote: false
+      };
+      publish({
+        ...base,
+        lines: shown === 0 ? [question] : [question, answer]
+      });
+    }, STREAM_TICK_MILLISECONDS);
+  }
+
   function show(name: ScenarioName) {
     clearInterval(levelTimer);
     const next = scenarioView(name);
@@ -87,6 +124,10 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
 
     if (isAnimated) {
       animateLevel(next);
+    }
+
+    if (name === ScenarioName.STREAMING) {
+      animateStream(next);
     }
 
     report(`scenario ${name}`);
