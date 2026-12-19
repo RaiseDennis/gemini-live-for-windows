@@ -132,6 +132,21 @@ describe("starting Live", () => {
     assert.equal(factory.latest?.navigations.length, 2);
   });
 
+  test("the first sign-in reloads a page that booted signed out, and Live starts on it", async () => {
+    const { host, factory, adopt } = setup();
+    await host.warmUp();
+    pageSends({
+      view: factory.latest,
+      type: GlicMessage.BOOTED
+    });
+    void host.start();
+    const loadsSignedOut = factory.latest?.navigations.length ?? 0;
+
+    adopt([cookie("SID")]);
+    await flush();
+    assert.equal(factory.latest?.navigations.length, loadsSignedOut + 1);
+  });
+
   test("reloads a booted page when the signed-in Google account changes, not on routine rotation", async () => {
     const { host, factory, adopt } = setup({ saved: [cookie("SID")] });
     await host.warmUp();

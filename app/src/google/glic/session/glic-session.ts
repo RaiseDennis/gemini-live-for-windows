@@ -33,7 +33,9 @@ export function createGlicSession({
       return;
     }
 
-    const isAccountChanged = hasSession(state.session) && sessionIdentity(state.session) !== sessionIdentity(cookies);
+    // Read before the new session replaces it
+    const hadSession = hasSession(state.session);
+    const isAccountChanged = hadSession && sessionIdentity(state.session) !== sessionIdentity(cookies);
     keepSession({
       state,
       store,
@@ -49,8 +51,9 @@ export function createGlicSession({
     core.setCookies(cookies);
     log.write("glic: session updated");
 
-    // A page that loaded without a valid session, or whose account changed, has to start over
-    const isPageUsable = state.isBooted && !state.isUnavailable && !isAccountChanged;
+    // A page that loaded without a valid session, or whose account changed, has to start over. After the
+    // first sign-in that reload is also what starts a Live that is waiting for it (BOOTED)
+    const isPageUsable = hadSession && state.isBooted && !state.isUnavailable && !isAccountChanged;
     if (isPageUsable) {
       return;
     }
