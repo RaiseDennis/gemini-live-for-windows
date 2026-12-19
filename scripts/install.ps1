@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds Gemini Live, packages it as MSIX and installs it so it shows up under
-  Settings > Personalization > Text input > "Customize Copilot key on keyboard" (Win+C).
+  Settings > Bluetooth & devices > Keyboard > "Customize Copilot key on keyboard" (Win+C).
 
 .PARAMETER Mode
   Signed   (default) pack + sign with a local self-signed cert. Windows only enables signed
@@ -294,4 +294,4 @@ $shortcut.TargetPath = (Get-Command pwsh).Source
 $shortcut.Arguments = "-NoProfile -WindowStyle Hidden -File `"$launchScript`""
 $shortcut.Save()
 Start-Process explorer.exe $shortcutPath
-Write-Host 'Now: Settings > Personalization > Text input > Customize Copilot key on keyboard > Gemini Live'
+Write-Host 'Now: Settings > Bluetooth & devices > Keyboard > Customize Copilot key on keyboard > Open an app > Gemini Live'

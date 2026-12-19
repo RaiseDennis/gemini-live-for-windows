@@ -6,8 +6,8 @@
 .DESCRIPTION
   Run it from the folder you downloaded the release files to:
     powershell -ExecutionPolicy Bypass -File .\Install-GeminiLive.ps1
-  Then choose Gemini Live for Win+C under Settings > Personalization > Text input >
-  Customize Copilot key on keyboard; the script opens that page when it's done.
+  Then choose Gemini Live for Win+C under Customize Copilot key on keyboard > Open an app; the script
+  opens the Settings page that has it when it's done.
 #>
 param([string] $Folder = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
@@ -95,10 +95,13 @@ if (-not $isRegistered) {
     Write-Host 'Windows did not register Gemini Live; installing it again...'
     $isRegistered = Install-Package
 }
-Start-Process 'ms-settings:personalization-textinput'
+# Newer Windows builds moved the Copilot key from Text input to the Keyboard page
+$keyboardPageBuild = 26300
+$isKeyboardPage = [Environment]::OSVersion.Version.Build -ge $keyboardPageBuild
+Start-Process $(if ($isKeyboardPage) { 'ms-settings:devices-keyboard' } else { 'ms-settings:personalization-textinput' })
 
 if ($isRegistered) {
-    Write-Host 'Installed. Choose Gemini Live under "Customize Copilot key on keyboard" to start it with Win+C.'
+    Write-Host 'Installed. To start it with Win+C: under "Customize Copilot key on keyboard", choose "Open an app", then Gemini Live.'
     Write-Host 'If it is not in the list, close Settings and open it again.'
 } else {
     Write-Warning 'Installed, but Windows does not list Gemini Live for the Copilot key. Please report the lines below:'

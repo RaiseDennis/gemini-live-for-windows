@@ -33,7 +33,7 @@ Download the files from the [latest release](https://github.com/avi12/gemini-liv
    powershell -ExecutionPolicy Bypass -File .\Install-GeminiLive.ps1
    ```
    The release is signed with a self-signed certificate, so the first install asks once (UAC) to trust it. If the Windows App SDK 2.2 runtime is missing, the script first installs it from Microsoft's installer, which it runs only when the signature is Microsoft's. Later versions install over it and keep your microphone permission.
-3. **Set it as Win+C.** The script opens Settings › Personalization › Text input. Under **Customize Copilot key on keyboard**, choose **Gemini Live**. That setting covers both the Copilot key and Win+C.
+3. **Set it as Win+C.** The script opens the Settings page that has **Customize Copilot key on keyboard**: Settings › Bluetooth & devices › Keyboard (on older Windows builds, Settings › Personalization › Text input). Open its dropdown, choose **Open an app**, then pick **Gemini Live**. That setting covers both the Copilot key and Win+C.
 
 ### Connect Gemini
 
