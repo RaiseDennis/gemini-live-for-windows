@@ -19,17 +19,18 @@ const ROOT = {
 const RISE_ROOM = 24;
 
 describe("window region", () => {
-  it("at rest is the whole window above the rise room, in physical pixels", () => {
+  it("at rest is what lies between the content's top and the rise room, in physical pixels", () => {
     const region = restRegionOf({
       scale: SCALE,
       client: CLIENT,
-      room: RISE_ROOM
+      room: RISE_ROOM,
+      top: 100
     });
     assert.deepEqual(region, {
       x: 0,
-      y: 0,
+      y: 200,
       width: 1008,
-      height: 912
+      height: 712
     });
   });
 

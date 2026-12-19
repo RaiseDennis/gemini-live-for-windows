@@ -20,7 +20,7 @@
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { holdVoiceLevel } from "@/lib/voice-level.svelte.ts";
   import CaptionCard from "@/ui/caption/CaptionCard.svelte";
-  import { collapse } from "@/ui/fold/collapse.svelte.ts";
+  import { collapse, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
   import { foldWithPill } from "@/ui/motion/card-fold.ts";
   import { pillShowMotion } from "@/ui/motion/pill-show.ts";
   import Glow from "@/ui/pill/Glow.svelte";
@@ -173,14 +173,23 @@
       <stack-panel class="dock" {@attach showMotion.attach}>
         <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
              around the orb leaves it out entirely once the orb settles -->
-        <border
-          class="card"
-          {@attach foldWithPill()}
-          {@attach trackPart(PillPart.CARD)}
-          isHitTestVisible={!collapse.isCollapsed}
-        >
-          <CaptionCard />
-        </border>
+        <grid>
+          <!-- An unseen card with a full transcript, always laid out under the real one: the window takes
+               the height of the tallest conversation from the start, since a window that grows with each
+               line shows the pill jumping for a frame. The clip leaves the empty part out
+               (window-clip.svelte.ts) -->
+          <border style:width="{PILL_WIDTH}px" class="live-card card-room" isHitTestVisible={false}>
+            <border class="transcript-room"></border>
+          </border>
+          <border
+            class="card"
+            {@attach foldWithPill()}
+            {@attach trackPart(PillPart.CARD)}
+            isHitTestVisible={!collapse.isCollapsed}
+          >
+            <CaptionCard />
+          </border>
+        </grid>
         <Glow>
           <Pill />
         </Glow>
@@ -202,6 +211,13 @@
   }
 
   .card {
+    align-self: end;
     transform-origin: right bottom;
+  }
+
+  /* As far from the pill as the card it stands in for (CaptionCard.svelte) */
+  .card-room {
+    margin-bottom: 16px;
+    opacity: 0;
   }
 </style>

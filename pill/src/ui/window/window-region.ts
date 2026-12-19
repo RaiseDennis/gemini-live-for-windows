@@ -6,15 +6,17 @@ import type { Place } from "@/ui/window/places.svelte.ts";
 const CLIP_MARGIN = 2;
 
 /**
- * The window at rest, in its physical pixels: all of it above the rise room.
+ * The window at rest, in its physical pixels: what lies between the top of what it shows and the rise room.
  *
- * @param options - The window's scale, its client size and the rise room in device-independent pixels.
- * @returns The region above the room.
+ * @param options - The window's scale, its client size, and in device-independent pixels the rise room
+ * and where the region starts.
+ * @returns The region.
  */
 export function restRegionOf({
   scale,
   client,
-  room
+  room,
+  top
 }: {
   scale: number;
   client: {
@@ -22,12 +24,14 @@ export function restRegionOf({
     height: number;
   };
   room: number;
+  top: number;
 }) {
+  const y = Math.max(0, Math.floor(top * scale));
   return {
     x: 0,
-    y: 0,
+    y,
     width: client.width,
-    height: Math.max(0, client.height - Math.round(room * scale))
+    height: Math.max(0, client.height - Math.round(room * scale) - y)
   };
 }
 

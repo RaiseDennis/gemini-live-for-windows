@@ -26,6 +26,8 @@
   /* The blue of the border Chrome draws for Gemini (the first of glic's shader colours), in both themes:
      https://github.com/chromium/chromium/blob/5bdc9b01b775baaaee075405c56303c95d97867e/chrome/common/chrome_features.cc#L951 */
   --live-glic-blue: #3186ff;
+  /* How tall the conversation grows before it scrolls */
+  --transcript-max-height: 200px;
   --live-share: #d3e3fd;
   --live-on-share: #041e49;
   /* The muted mic as Gemini Live on Android draws it (its Lumi colours): a faint neutral wash
@@ -356,6 +358,15 @@ text-block {
   --button-background: var(--live-mic-control);
   --button-background-pointer-over: var(--live-mic-control-hover);
   --button-background-pressed: var(--live-mic-control-hover);
+}
+
+.transcript {
+  max-height: var(--transcript-max-height);
+}
+
+/* The unseen card's stand-in for a full transcript (PillWindow.svelte) */
+.transcript-room {
+  height: var(--transcript-max-height);
 }
 
 .share-frame {

@@ -133,10 +133,6 @@
     cursor: text;
   }
 
-  .transcript {
-    max-height: 200px;
-  }
-
   /* Only when text has scrolled away above: at the top there is nothing to hint at */
   .transcript-faded {
     mask-image: linear-gradient(to bottom, transparent 0%, #000000 14%);

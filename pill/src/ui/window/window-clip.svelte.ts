@@ -52,7 +52,8 @@ export function clipToShownPart({
     if (!isEntered()) {
       return restRegionOf({
         ...measured,
-        room: 0
+        room: 0,
+        top: 0
       });
     }
 
@@ -65,7 +66,9 @@ export function clipToShownPart({
         })
       : restRegionOf({
           ...measured,
-          room: RISE_ROOM
+          room: RISE_ROOM,
+          // Above the topmost part, the glow keeps the room it has beside the pill
+          top: (placeOf(PillPart.CARD)?.y ?? pill.y) - pill.x
         });
   }
 
