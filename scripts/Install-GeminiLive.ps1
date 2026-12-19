@@ -44,7 +44,65 @@ foreach ($dependency in @($manifest.Package.Dependencies.PackageDependency)) {
     }
 }
 
+$packageName = $manifest.Package.Identity.Name
+
+# Windows can report an install as done while its registration failed ("Cannot register the package",
+# AppXDeploymentServer event 323). The event is written a moment after Add-AppxPackage returns.
+$registrationSettleSeconds = 8
+function Test-RegistrationFailed([datetime] $since) {
+    $deadline = (Get-Date).AddSeconds($registrationSettleSeconds)
+    do {
+        $failures = Get-WinEvent -FilterHashtable @{
+            LogName   = 'Microsoft-Windows-AppXDeploymentServer/Operational'
+            StartTime = $since
+            Id        = 323
+        } -ErrorAction SilentlyContinue | Where-Object Message -like "*$packageName*"
+        if (@($failures).Count -gt 0) { return $true }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    return $false
+}
+
+# Settings lists only the apps in Windows' catalogue of Copilot key providers. Windows PowerShell
+# asks it, since PowerShell 7 can't call these WinRT APIs.
+function Get-CopilotKeyApp {
+    powershell.exe -NoProfile -Command {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $null = [Windows.ApplicationModel.AppExtensions.AppExtensionCatalog, Windows.ApplicationModel, ContentType = WindowsRuntime]
+        $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+            $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+        $catalog = [Windows.ApplicationModel.AppExtensions.AppExtensionCatalog]::Open('com.microsoft.windows.copilotkeyprovider')
+        $list = [System.Collections.Generic.IReadOnlyList[Windows.ApplicationModel.AppExtensions.AppExtension]]
+        $task = $asTask.MakeGenericMethod($list).Invoke($null, @($catalog.FindAllAsync()))
+        $task.Result | ForEach-Object { $_.AppInfo.AppUserModelId }
+    }
+}
+
+# Installs the package and says whether Windows registered it as a Copilot key app
+function Install-Package {
+    $started = Get-Date
+    Add-AppxPackage $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+    if (Test-RegistrationFailed $started) { return $false }
+    $family = (Get-AppxPackage $packageName).PackageFamilyName
+    return [bool] ((Get-CopilotKeyApp) -like "$family!*")
+}
+
 Write-Host "Installing $($msix.Name)..."
-Add-AppxPackage $msix.FullName -ForceApplicationShutdown
-Write-Host 'Installed. Choose Gemini Live under "Customize Copilot key on keyboard" to start it with Win+C.'
+$isRegistered = Install-Package
+if (-not $isRegistered) {
+    # A second install of the same package registers it
+    Write-Host 'Windows did not register Gemini Live; installing it again...'
+    $isRegistered = Install-Package
+}
 Start-Process 'ms-settings:personalization-textinput'
+
+if ($isRegistered) {
+    Write-Host 'Installed. Choose Gemini Live under "Customize Copilot key on keyboard" to start it with Win+C.'
+    Write-Host 'If it is not in the list, close Settings and open it again.'
+} else {
+    Write-Warning 'Installed, but Windows does not list Gemini Live for the Copilot key. Please report the lines below:'
+}
+$package = Get-AppxPackage $packageName
+Write-Host "  version $($package.Version), status $($package.Status), Windows $([Environment]::OSVersion.Version), user $env:USERNAME"
+Write-Host "  Copilot key apps: $((Get-CopilotKeyApp) -join ', ')"
