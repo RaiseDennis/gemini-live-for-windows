@@ -79,6 +79,7 @@ export function createGlicLifecycle({
     state.ready = createDeferred<void>();
     const pending = state.ready.promise;
     const { ready } = state;
+    log.write(`glic: start requested, booted=${state.isBooted}, signed in=${hasSession(state.session)}`);
     const deadline = setInterval(() => {
       const isWaitingForSession = state.isUnavailable || !hasSession(state.session) || link.isInSeveralBrowsers;
       if (isWaitingForSession) {

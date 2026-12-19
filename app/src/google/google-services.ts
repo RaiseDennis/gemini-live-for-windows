@@ -100,8 +100,10 @@ async function createPages({
   view: SharedView;
   bridgesDir: string | undefined;
 }) {
-  const bridges = await readBridges(bridgesDir);
   const { link, store, log, isDebugging } = parts;
+  log.write("startup: Google: reading the page bridges");
+  const bridges = await readBridges(bridgesDir);
+  log.write("startup: Google: creating the pages");
   const glic = createGlicHost({
     factory: webViewFactory({
       window: GLIC_WINDOW,

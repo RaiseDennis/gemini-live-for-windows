@@ -46,6 +46,7 @@ export async function startGoogle({
         hostPath: nativeHostPath
       })
   };
+  log("startup: Google: creating media");
   const media = createMedia({
     log,
     microphoneId: () => null,
@@ -58,6 +59,7 @@ export async function startGoogle({
       }),
     cameraWorkerUrl
   });
+  log("startup: Google: creating services");
   const google = await createGoogleServices({
     dataDir: appDataDir(),
     media: media.mediaPort,
@@ -83,7 +85,11 @@ export async function startGoogle({
       `dev: swapped ${describeSwap(report)}; rebuilt the Google services and their link's handlers (the pages' hosts, the session link and a Live call keep the code they were made with)`
     );
   });
-  services.warmUp().catch((error: unknown) => log(`google warm-up: ${String(error)}`));
+  log("startup: Google: serving, warming up");
+  services
+    .warmUp()
+    .then(() => log("startup: Google: warmed up"))
+    .catch((error: unknown) => log(`google warm-up: ${String(error)}`));
 
   // A dev run swaps each rebuild of the extension into the browsers (a no-op outside one)
   attachDevExtension({

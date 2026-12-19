@@ -112,6 +112,7 @@ export function launchUiWorker({
     workerPorts,
     isPackaged
   });
+  writeLog("startup: starting the window thread");
   const worker = new Worker(files.uiWorker, {
     workerData: data,
     transferList: Object.values(data.ports)

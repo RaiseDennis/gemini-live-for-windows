@@ -152,15 +152,18 @@ function startUiServices({ pill, data }: { pill: MountedPill; data: UiWorkerData
 // The UI-thread worker's whole job: the pill window, and what else needs this thread
 export async function startUi(data: UiWorkerData) {
   keepRunningOnUnhandledErrors();
+  writeLog("startup: window thread running, mounting the pill");
   await mountPill({
     port: data.ports.pill,
     // The fold clips the window on this thread, at once: through the main thread an unfold waited
     // most of a second before it could start
     clipWindow,
-    onStart: pill =>
+    onStart(pill) {
+      writeLog("startup: pill mounted, starting its services");
       startUiServices({
         pill,
         data
-      })
+      });
+    }
   });
 }
