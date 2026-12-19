@@ -60,10 +60,4 @@ function liftOf({ rise }: { rise: number }) {
 
 export const cardLift = liftOf({ rise: Motion.CARD_RISE });
 
-// How a card grows and shrinks to what it holds
-export const HEIGHT_GLIDE = {
-  duration: Motion.STANDARD_MILLISECONDS,
-  easing: "ease-out"
-} as const;
-
 export const lineLift = liftOf({ rise: Motion.LINE_RISE });

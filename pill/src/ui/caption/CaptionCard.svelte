@@ -2,11 +2,10 @@
   import { view } from "@/lib/view.svelte.ts";
   import { PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
   import LinkChips from "@/ui/caption/LinkChips.svelte";
-  import { cardLift, HEIGHT_GLIDE } from "@/ui/motion/motion.ts";
+  import { cardLift } from "@/ui/motion/motion.ts";
   import CameraPanel from "@/ui/caption/panels/CameraPanel.svelte";
   import ConnectPanel from "@/ui/caption/panels/connect/ConnectPanel.svelte";
   import Transcript from "@/ui/caption/Transcript.svelte";
-  import { glideHeight } from "winui-svelte";
   import { StackPanel } from "winui-svelte/components";
 
   // The connect card (the ways to connect, the chosen one opened beneath its row) shows while a
@@ -28,25 +27,22 @@
 </script>
 
 {#snippet body()}
-  <!-- The connect card grows by the steps' own glide, which pushes the ways below them down. Gliding the
-       whole card too clipped its lower rows while it grew upward from the pill. -->
-  <border class="live-card" {@attach isSetupShown ? undefined : glideHeight(HEIGHT_GLIDE)}>
-  <!-- Held to the card's bottom: while the conversation's card glides taller, the newest line shows
-       whole above the pill and the older ones slide up out of the top edge, rather than the new line
-       showing cut off at the bottom until the glide catches up -->
-  <StackPanel class={isConversationShown ? "conversation" : undefined}>
-    {#if isConversationShown}
-      <Transcript />
-      {#if view.links.length > 0}
-        <LinkChips />
+  <!-- The card takes its new height at once: a height glide clips what it has not grown to yet, which
+       cut through a line of the conversation as the reply arrived -->
+  <border class="live-card">
+    <StackPanel>
+      {#if isConversationShown}
+        <Transcript />
+        {#if view.links.length > 0}
+          <LinkChips />
+        {/if}
       {/if}
-    {/if}
-    {#if isSetupShown}
-      <ConnectPanel />
-    {/if}
-    <CameraPanel isBelowConversation={isConversationShown && view.lines.length > 0} />
-  </StackPanel>
-</border>
+      {#if isSetupShown}
+        <ConnectPanel />
+      {/if}
+      <CameraPanel isBelowConversation={isConversationShown && view.lines.length > 0} />
+    </StackPanel>
+  </border>
 {/snippet}
 
 {#if hasContent}
@@ -58,9 +54,5 @@
 <style>
   .card {
     margin-bottom: 16px;
-  }
-
-  .conversation {
-    align-self: end;
   }
 </style>
