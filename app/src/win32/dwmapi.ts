@@ -3,8 +3,41 @@ import { readRect, Win32Bytes, withMemory } from "./memory.ts";
 
 const DwmWindowAttribute = {
   EXTENDED_FRAME_BOUNDS: 9,
-  CLOAKED: 14
+  CLOAKED: 14,
+  WINDOW_CORNER_PREFERENCE: 33,
+  BORDER_COLOR: 34
 } as const;
+
+// DWMWCP_DONOTROUND and DWMWA_COLOR_NONE
+const CORNER_SQUARE = 1;
+const BORDER_NONE = 0xfffffffe;
+
+const dwmSetWindowAttribute = bindFunction({
+  library: "dwmapi.dll",
+  entryPoint: "DwmSetWindowAttribute",
+  parameters: [Win32Type.HANDLE, Win32Type.U32, Win32Type.POINTER, Win32Type.U32],
+  returns: Win32Type.I32
+});
+
+/**
+ * Turns off the rounded corners and the border Windows 11 draws round a top-level window, which on a window
+ * a few pixels thick show as a rounded box and a shadow far larger than the window itself.
+ */
+export function removeWindowFrame(hwnd: bigint) {
+  const attributes = [
+    [DwmWindowAttribute.WINDOW_CORNER_PREFERENCE, CORNER_SQUARE],
+    [DwmWindowAttribute.BORDER_COLOR, BORDER_NONE]
+  ] as const;
+  for (const [attribute, value] of attributes) {
+    withMemory({
+      size: Win32Bytes.DWORD,
+      use(memory) {
+        memory.writeU32(0, value);
+        dwmSetWindowAttribute([argHandle(hwnd), argU32(attribute), argPointer(memory), argU32(Win32Bytes.DWORD)]);
+      }
+    });
+  }
+}
 
 const dwmGetWindowAttribute = bindFunction({
   library: "dwmapi.dll",
