@@ -110,7 +110,7 @@
     return dockPillWindow(windowRef.handle);
   }
 
-  // A display changed (a new resolution, the taskbar moved): back to the corner at once while shown
+  // A display changed (a new resolution, the taskbar moved): back to its place at once while shown
   $effect(() =>
     followDisplayChanges(() => {
       if (view.isShown) {
@@ -118,7 +118,7 @@
       }
     }));
 
-  // A new scale (scaling changed, or the window reached a display with another): back to its corner,
+  // A new scale (scaling changed, or the window reached a display with another): back to its place,
   // and clipped again in the new pixels
   function rescale(scale: number) {
     windowScale = scale;

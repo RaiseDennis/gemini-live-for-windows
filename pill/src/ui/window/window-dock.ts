@@ -16,8 +16,8 @@ const DOCK_INSET = 6;
 export const RISE_ROOM = Motion.PILL_RISE;
 
 /**
- * Docks the window in the bottom right corner of the display the pill is on, above other windows, with
- * its rise room (RISE_ROOM) reaching below the corner.
+ * Docks the window at the bottom center of the display the pill is on, above other windows, with its rise
+ * room (RISE_ROOM) reaching below the edge.
  *
  * @param handle - The window, once it exists.
  * @returns Whether it was docked: not before the window exists.
@@ -36,15 +36,22 @@ export function dockPillWindow(handle: WindowHandle | undefined) {
     });
   }
 
+  // The library docks to corners; the center lies halfway between a left one and a right one
+  handle.dock({
+    anchor: WindowAnchor.bottomLeft,
+    inset: DOCK_INSET,
+    display: DockDisplay.current
+  });
+  const left = handle.appWindow.position;
   handle.dock({
     anchor: WindowAnchor.bottomRight,
     inset: DOCK_INSET,
     display: DockDisplay.current
   });
-  const { x, y } = handle.appWindow.position;
+  const right = handle.appWindow.position;
   handle.appWindow.move({
-    x,
-    y: y + Math.round(RISE_ROOM * handle.scale)
+    x: Math.round((left.x + right.x) / 2),
+    y: right.y + Math.round(RISE_ROOM * handle.scale)
   });
   handle.presenter.isAlwaysOnTop = true;
   return true;
@@ -55,7 +62,7 @@ export function dockPillWindow(handle: WindowHandle | undefined) {
 // as a step opened or closed. Only the part that shows is clipped (see clipToShownPart).
 /**
  * Calls `onChange` the moment a display is attached, detached, moved or resized (a new resolution, the
- * taskbar moving), so the pill goes back to its corner at once; the app's own display list follows a
+ * taskbar moving), so the pill goes back to its place at once; the app's own display list follows a
  * couple of seconds later and docks it again, on its exact display.
  *
  * @param onChange - What to do on each change.
