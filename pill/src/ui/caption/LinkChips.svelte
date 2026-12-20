@@ -137,7 +137,7 @@
 
   .chip-title {
     align-self: center;
-    max-width: 340px;
+    max-width: 256px;
     font-weight: 500;
     text-overflow: ellipsis;
   }

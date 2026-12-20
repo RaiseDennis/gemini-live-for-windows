@@ -6,8 +6,8 @@
   import { mediaQuery } from "winui-svelte/window";
 
   const BAR_COUNT = 12;
-  const REST_HEIGHT = 4;
-  const PEAK_HEIGHT = 40;
+  const REST_HEIGHT = 8;
+  const PEAK_HEIGHT = 104;
   const IDLE_ACTIVITY = 0.1;
   const TICK_MILLISECONDS = 60;
   const PHASE_STEP = 0.45;
@@ -66,7 +66,7 @@
   .wave {
     display: flex;
     flex-direction: row;
-    gap: 4px;
+    gap: 8px;
     align-items: center;
     align-self: center;
     justify-self: center;

@@ -3,12 +3,19 @@
 // uFrame, this port's own (the pill's fade).
 import type { Rgb } from "@/ui/glow/borealis-look.ts";
 import type { BorealisMotion } from "@/ui/glow/borealis-motion.ts";
+import { ORB_SIZE } from "@/ui/fold/pill-size.ts";
 
 const FLOAT4_COUNT = 17;
 const FLOATS_PER_FLOAT4 = 4;
 // The halo line sits 15 DIPs up and climbs 6 more with the voice
 const HALO_BASE = 15;
 const HALO_PER_LEVEL = 6;
+// The squircle's corners: where they start to curve, in DIPs. The shader keeps them within a half of the
+// plate, so the folded orb is a squircle all round
+const CORNER_RADIUS = 96;
+// The looks are the Android app's, for a bar 76 DIPs tall; the open panel stands several times that, so its
+// gel is drawn this much larger, and comes down to its own size as the panel folds to the orb
+const OPEN_GEL_SCALE = 2.4;
 const SPARE = 1;
 const UNUSED = 0;
 
@@ -25,8 +32,8 @@ export interface BorealisFrame {
   surface: Rgb;
   // The pill's own fade, 0 to 1
   alpha: number;
-  // How far the fold has narrowed the capsule from its left end, in DIPs
-  leftInset: number;
+  // How far the panel has folded into the orb, 0 to 1
+  foldAmount: number;
 }
 
 // A float4 of a color and one more value the app rides in its fourth lane
@@ -83,14 +90,13 @@ function colorRows({ motion, surface }: Pick<BorealisFrame, "motion" | "surface"
 }
 
 export function packBorealisUniforms({ uniforms, frame }: { uniforms: Float32Array; frame: BorealisFrame }) {
-  const { motion, width, height, scale, alpha, leftInset } = frame;
+  const { motion, width, height, scale, alpha, foldAmount } = frame;
   const { look } = motion;
-  const cornerRadius = Math.min(width, height) / scale / 2;
   uniforms.set([
     width,
     height,
     scale,
-    cornerRadius,
+    CORNER_RADIUS,
     motion.time,
     motion.progress,
     motion.level,
@@ -113,8 +119,8 @@ export function packBorealisUniforms({ uniforms, frame }: { uniforms: Float32Arr
     look.edgeWidth,
     ...colorRows(frame),
     alpha,
-    leftInset,
-    UNUSED,
-    UNUSED
+    (width / scale - ORB_SIZE) * foldAmount,
+    (height / scale - ORB_SIZE) * foldAmount,
+    OPEN_GEL_SCALE + (1 - OPEN_GEL_SCALE) * foldAmount
   ]);
 }

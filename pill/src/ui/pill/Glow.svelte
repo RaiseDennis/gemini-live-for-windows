@@ -1,6 +1,7 @@
 <script lang="ts">
   import { view } from "@/lib/view.svelte.ts";
-  import { collapse, ORB_WIDTH, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import { collapse } from "@/ui/fold/collapse.svelte.ts";
+  import { ORB_SIZE, PILL_HEIGHT, PILL_WIDTH } from "@/ui/fold/pill-size.ts";
   import BorealisGlow from "@/ui/glow/BorealisGlow.svelte";
   import { easeOut, emphasizedDecelerate } from "@/ui/motion/easing.ts";
   import { Motion, REDUCED_MOTION_QUERY } from "@/ui/motion/motion.ts";
@@ -17,44 +18,44 @@
   const { children }: { children: Snippet } = $props();
 
   // The glow's panel never moves or resizes (a swap chain escapes the capsule's clip and lags a resize);
-  // its shader narrows the capsule it draws from the left instead, by this inset, on the same curve and
-  // timing as the buttons' container clip below. It runs on the clock, read by the
+  // its shader shrinks the squircle it draws toward the bottom right corner instead, by this amount (0 open,
+  // 1 folded), on the same curve and timing as the buttons' container clip below. It runs on the clock, read by the
   // glow as it draws each frame (no reactive tick per frame); it starts from where it is, so a click
   // mid-glide reverses it smoothly
-  const foldInset = new Glide({
-    value: untrack(() => collapse.isCollapsed) ? PILL_WIDTH - ORB_WIDTH : 0,
+  const foldAmount = new Glide({
+    value: untrack(() => collapse.isCollapsed) ? 1 : 0,
     easing: easeOut
   });
   const reducedMotion = mediaQuery(REDUCED_MOTION_QUERY);
 
   $effect(() => {
-    const target = collapse.isCollapsed ? PILL_WIDTH - ORB_WIDTH : 0;
+    const target = collapse.isCollapsed ? 1 : 0;
     const duration = collapse.isCollapsed ? Motion.FOLD_MILLISECONDS : Motion.UNFOLD_MILLISECONDS;
-    foldInset.retarget({
+    foldAmount.retarget({
       to: target,
       duration: reducedMotion.matches ? 0 : duration
     });
     followFold();
   });
 
-  function leftInsetAt(now: number) {
-    return foldInset.valueAt(now);
+  function foldAmountAt(now: number) {
+    return foldAmount.valueAt(now);
   }
 
-  // The capsule is the container of the buttons: they keep their places and its left edge covers and
-  // uncovers them, so none can be outside it. Its clip follows the same glide as the glow, a frame at a
+  // The squircle is the container of the buttons: they keep their places and its left and top edges cover
+  // and uncover them, so none can be outside it. Its clip follows the same glide as the glow, a frame at a
   // time while it moves; a clip is drawn by the compositor, so nothing is laid out and the right end
   // stays still
-  let containerInset = $state(untrack(() => foldInset.valueAt(performance.now())));
+  let containerFold = $state(untrack(() => foldAmount.valueAt(performance.now())));
   let followFrame = 0;
 
   function followFold() {
     cancelAnimationFrame(followFrame);
 
     function onFrame(now: number) {
-      containerInset = foldInset.valueAt(now);
+      containerFold = foldAmount.valueAt(now);
 
-      if (foldInset.isDoneAt(now)) {
+      if (foldAmount.isDoneAt(now)) {
         return;
       }
 
@@ -66,7 +67,9 @@
 
   $effect(() => () => cancelAnimationFrame(followFrame));
 
-  const containerClip = $derived(`inset(0 0 0 ${containerInset}px round ${CLIP_RADIUS}px)`);
+  const topInset = $derived((PILL_HEIGHT - ORB_SIZE) * containerFold);
+  const leftInset = $derived((PILL_WIDTH - ORB_SIZE) * containerFold);
+  const containerClip = $derived(`inset(${topInset}px 0px 0px ${leftInset}px round ${CLIP_RADIUS}px)`);
 
   // The glow's panel is a swap chain of its own, which does not take the pill's fade, so it follows
   // the pill's enter and exit itself, on the same curves
@@ -92,7 +95,7 @@
   style:min-width="{PILL_WIDTH}px"
   class="right-edge">
   <grid class="glow-and-pill">
-    <BorealisGlow alpha={shownOpacity.current} {leftInsetAt} />
+    <BorealisGlow alpha={shownOpacity.current} {foldAmountAt} />
     <grid style:clip-path={containerClip} class="container">
       {@render children()}
     </grid>
@@ -115,7 +118,7 @@
   .glow-and-pill {
     display: grid;
     justify-self: end;
-    width: 468px;
+    width: 360px;
   }
 
   .glow-and-pill > * {

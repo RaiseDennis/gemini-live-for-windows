@@ -1,6 +1,6 @@
 <script lang="ts">
   import { view } from "@/lib/view.svelte.ts";
-  import { PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import { PILL_WIDTH } from "@/ui/fold/pill-size.ts";
   import LinkChips from "@/ui/caption/LinkChips.svelte";
   import { cardLift } from "@/ui/motion/motion.ts";
   import CameraPanel from "@/ui/caption/panels/CameraPanel.svelte";

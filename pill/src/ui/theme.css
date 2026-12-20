@@ -17,6 +17,7 @@
   --live-outline: #79747e;
   --live-selected-container: #c2e7ff;
   --live-control: rgb(255 255 255 / 0.55);
+  --pill-control: rgb(255 255 255 / 0.55);
   --live-control-hover: #9cc8f7;
   --live-mic-control: rgb(255 255 255 / 0.55);
   --live-mic-control-hover: #9cc8f7;
@@ -60,6 +61,7 @@
     --live-outline: #8e918f;
     --live-selected-container: #004a77;
     --live-control: rgb(255 255 255 / 0.16);
+    --pill-control: rgb(0 0 0 / 0.36);
     --live-control-hover: rgb(255 255 255 / 0.32);
     --live-mic-control: rgb(255 255 255 / 0.16);
     --live-mic-control-hover: rgb(255 255 255 / 0.32);
@@ -203,19 +205,28 @@ text-block {
   --button-foreground: var(--pill-ink);
 }
 
+/* The pill's buttons stand larger than the cards', on a backing that keeps their ink clear of the glow */
+.live-round-button.live-bare-button {
+  background-color: var(--pill-control);
+  --button-background: var(--pill-control);
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+}
+
 .live-path-bare {
   fill: var(--pill-ink);
 }
 
 /* The pill's middle: the invitation to ask, in Gemini Live's soft blue-grey */
 .pill-status-text {
-  font-size: 22px;
+  font-size: 32px;
   color: var(--pill-ink-dim);
 }
 
 .live-wave-bar {
-  width: 3px;
-  border-radius: 2px;
+  width: 7px;
+  border-radius: 4px;
   background-color: var(--pill-ink);
 }
 
