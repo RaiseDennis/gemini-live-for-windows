@@ -29,10 +29,18 @@ float3 borealisCoreColor(float3 base1, float3 base2, float3 base3, float listeni
     lerp(base3, l2, listeningMix), x);
 }
 
-float borealisRoundBoxSD(float2 p, float2 halfSize, float radius) {
+// A box with squircle corners: |x|^4 + |y|^4 = r^4 instead of a circle's squares, so the sides run into
+// the corners with no visible join. Divided by its slope, it is close to a true distance, which keeps the
+// edge and the rim as even as a circle's
+float borealisSquircleBoxSD(float2 p, float2 halfSize, float radius) {
   float r = min(radius, min(halfSize.x, halfSize.y));
   float2 q = abs(p) - halfSize + r;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+  float2 c = max(q, 0.0) / max(r, 1e-4);
+  float2 c2 = c * c;
+  float n = sqrt(sqrt(dot(c2, c2)));
+  float2 slope = c2 * c / max(n * n * n, 1e-4);
+  float corner = (n - 1.0) * r / max(length(slope), 0.8);
+  return n > 1e-3 ? corner : min(max(q.x, q.y), 0.0) - r;
 }
 
 float borealisDither(float2 pixel) {
@@ -296,7 +304,7 @@ float4 ps_main(float4 position : SV_Position) : SV_Target {
   float2 p = topDownUv * viewportSize / pointsToPixels - plateHalfSize;
   p.x -= leftInset * 0.5;
   plateHalfSize.x = max(plateHalfSize.x - leftInset * 0.5, plateHalfSize.y);
-  float plateSd = borealisRoundBoxSD(p, plateHalfSize, plateCornerRadius);
+  float plateSd = borealisSquircleBoxSD(p, plateHalfSize, plateCornerRadius);
 
   float d = max(-plateSd, 0.0);
   float2 nRaw = float2(p.x / max(plateHalfSize.x, 1.0), (p.y / max(plateHalfSize.y, 1.0)) * 0.55);

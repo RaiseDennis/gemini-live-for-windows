@@ -11,6 +11,9 @@
   import { Tween } from "svelte/motion";
   import { mediaQuery } from "winui-svelte/window";
 
+  // The largest round corner that stays outside the squircle the shader draws, so the clip never cuts into it
+  const CLIP_RADIUS = 20;
+
   const { children }: { children: Snippet } = $props();
 
   // The glow's panel never moves or resizes (a swap chain escapes the capsule's clip and lags a resize);
@@ -63,7 +66,7 @@
 
   $effect(() => () => cancelAnimationFrame(followFrame));
 
-  const containerClip = $derived(`inset(0 0 0 ${containerInset}px round ${ORB_WIDTH / 2}px)`);
+  const containerClip = $derived(`inset(0 0 0 ${containerInset}px round ${CLIP_RADIUS}px)`);
 
   // The glow's panel is a swap chain of its own, which does not take the pill's fade, so it follows
   // the pill's enter and exit itself, on the same curves

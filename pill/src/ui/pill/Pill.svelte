@@ -179,7 +179,7 @@
     grid-template-columns: auto auto 1fr auto auto auto;
   }
 
-  /* As wide as the capsule is tall, which makes it a circle */
+  /* As wide as the capsule is tall, which makes it a squircle */
   .folded {
     grid-template-columns: 1fr;
     min-width: 76px;
