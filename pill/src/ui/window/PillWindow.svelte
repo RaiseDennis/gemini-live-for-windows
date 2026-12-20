@@ -20,7 +20,8 @@
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { holdVoiceLevel } from "@/lib/voice-level.svelte.ts";
   import CaptionCard from "@/ui/caption/CaptionCard.svelte";
-  import { collapse, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import { collapse } from "@/ui/fold/collapse.svelte.ts";
+  import { PILL_WIDTH } from "@/ui/fold/pill-size.ts";
   import { foldWithPill } from "@/ui/motion/card-fold.ts";
   import { pillShowMotion } from "@/ui/motion/pill-show.ts";
   import Glow from "@/ui/pill/Glow.svelte";

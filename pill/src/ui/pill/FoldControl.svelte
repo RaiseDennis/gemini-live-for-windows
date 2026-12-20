@@ -65,11 +65,12 @@
 </grid>
 
 <style>
-  /* On the capsule's right end, over whichever face shows, at the same place in both */
+  /* In the bottom right corner, over whichever face shows, at the same place in both */
   .fold {
-    align-self: center;
+    align-self: end;
     justify-self: end;
-    margin-right: 18px;
+    margin-right: 16px;
+    margin-bottom: 16px;
   }
 
   /* The orb has no mic button to show the mute, so a small badge on its corner does */

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { findSharedDisplayName } from "@/lib/display/display-labels.ts";
   import { sendAction, view } from "@/lib/view.svelte.ts";
-  import { collapse, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import { collapse } from "@/ui/fold/collapse.svelte.ts";
+  import { PILL_WIDTH } from "@/ui/fold/pill-size.ts";
   import { GlyphButtonKind } from "@/ui/glyph/glyph-button.ts";
   import GlyphButton from "@/ui/glyph/GlyphButton.svelte";
   import PillIcon from "@/ui/glyph/PillIcon.svelte";
@@ -14,7 +15,7 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
 
   const MIN_DISPLAYS_TO_PICK = 2;
-  const GLYPH_SIZE = 30;
+  const GLYPH_SIZE = 32;
 
   const hasDisplayPicker =$derived(view.displays.length >= MIN_DISPLAYS_TO_PICK);
 
@@ -101,8 +102,9 @@
   </grid>
   <grid>
     <grid style:width="{PILL_WIDTH}px" class="face unfolded" class:live-face-hidden={collapse.isCollapsed} class:live-face-shown={!collapse.isCollapsed}>
-      <!-- Each button sits in a slot that carries its column -->
-      <grid style:grid-column="1" class="slot">
+      <!-- Each button sits in a slot that carries its place: the settings and the display at the top, the
+           microphone and the end beside the fold button at the bottom, the status in the middle -->
+      <grid style:grid-column="1" style:grid-row="1" class="slot start">
         <GlyphButton
           column={0}
           flyout={gearFlyout}
@@ -117,7 +119,7 @@
           {/snippet}
         </GlyphButton>
       </grid>
-      <grid style:grid-column="2" class="slot">
+      <grid style:grid-column="3" style:grid-row="1" class="slot end">
         <GlyphButton
           column={0}
           flyout={shareFlyout}
@@ -134,10 +136,10 @@
         </GlyphButton>
       </grid>
       <PillStatus />
-      <grid style:grid-column="4" class="slot">
+      <grid style:grid-column="1" style:grid-row="3" class="slot start">
         {@render micButton(0)}
       </grid>
-      <grid style:grid-column="5" class="slot">
+      <grid style:grid-column="2" style:grid-row="3" class="slot">
         <GlyphButton
           column={0}
           glyphSize={GLYPH_SIZE}
@@ -152,7 +154,6 @@
           {/snippet}
         </GlyphButton>
       </grid>
-      <border class="fold-room"></border>
     </grid>
   </grid>
   <FoldControl glyphSize={GLYPH_SIZE} />
@@ -163,43 +164,48 @@
      widens and slide back under the edge as it narrows. Flyouts open in their own popup. */
   .pill {
     display: grid;
-    height: 76px;
+    height: 400px;
   }
 
   /* Kept to the capsule's right end while it is narrower than the contents (mid-glide), so the fold
      button stays under the pointer and the rest is uncovered from the left as the capsule grows */
   .face {
     justify-self: end;
-    padding: 0 18px;
-    column-gap: 12px;
+    align-self: stretch;
+    padding: 16px;
   }
 
   /* The row keeps its places; the capsule it sits in (Glow.svelte's container) covers and uncovers it */
   .unfolded {
-    grid-template-columns: auto auto 1fr auto auto auto;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1fr auto 1fr;
   }
 
-  /* As wide as the capsule is tall, which makes it a squircle */
+  /* The orb, as wide as it is tall, in the bottom right corner */
   .folded {
     grid-template-columns: 1fr;
-    min-width: 76px;
+    align-self: end;
+    min-width: 84px;
+    min-height: 84px;
   }
 
-  /* The room the fold button takes, which is as wide as the button; pinned to the right end, so it
-     stays put while the capsule narrows around it */
-  .orb,
-  .fold-room {
+  /* The room the fold button takes, which is as wide as the button */
+  .orb {
     align-self: center;
     justify-self: end;
-    width: 40px;
-    height: 40px;
-  }
-
-  .fold-room {
-    grid-column: 6;
+    width: 52px;
+    height: 52px;
   }
 
   .slot {
     align-self: center;
+  }
+
+  .start {
+    justify-self: start;
+  }
+
+  .end {
+    justify-self: end;
   }
 </style>

@@ -1,3 +1,4 @@
+import { ORB_SIZE } from "@/ui/fold/pill-size.ts";
 import type { Place } from "@/ui/window/places.svelte.ts";
 
 // The window is as big as what it holds, plus the rise room below it (window-dock.ts), so at rest it is
@@ -37,7 +38,8 @@ export function restRegionOf({
 
 /**
  * The folded orb's part of the window, in its physical pixels. Places are measured against the root,
- * which sits on the window's bottom edge, so the orb's top is counted up from there.
+ * which sits on the window's bottom edge, so the orb's top is counted up from there. The pill keeps its full
+ * size in the layout while folded, and the orb is its bottom right corner.
  *
  * @param options - The orb's and the root's places, the window's scale and its client size.
  * @returns The orb with a small margin.
@@ -56,11 +58,12 @@ export function orbRegionOf({
     height: number;
   };
 }) {
-  const top = client.height - (root.y + root.height - pill.y) * scale;
+  const left = (pill.x + pill.width - ORB_SIZE) * scale;
+  const top = client.height - (root.y + root.height - pill.y - pill.height + ORB_SIZE) * scale;
   return {
-    x: Math.max(0, Math.floor(pill.x * scale) - CLIP_MARGIN),
+    x: Math.max(0, Math.floor(left) - CLIP_MARGIN),
     y: Math.max(0, Math.floor(top) - CLIP_MARGIN),
-    width: Math.ceil(pill.width * scale) + CLIP_MARGIN * 2,
-    height: Math.ceil(pill.height * scale) + CLIP_MARGIN * 2
+    width: Math.ceil(ORB_SIZE * scale) + CLIP_MARGIN * 2,
+    height: Math.ceil(ORB_SIZE * scale) + CLIP_MARGIN * 2
   };
 }

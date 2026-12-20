@@ -34,23 +34,23 @@ describe("window region", () => {
     });
   });
 
-  it("is the orb with a small margin", () => {
+  it("is the orb in the bottom right corner of the folded panel, with a small margin", () => {
     const region = orbRegionOf({
       pill: {
-        x: 410,
-        y: 396,
-        width: 76,
-        height: 76
+        x: 126,
+        y: 72,
+        width: 360,
+        height: 400
       },
       root: ROOT,
       scale: SCALE,
       client: CLIENT
     });
     assert.deepEqual(region, {
-      x: 818,
-      y: 790,
-      width: 156,
-      height: 156
+      x: 802,
+      y: 774,
+      width: 172,
+      height: 172
     });
   });
 });

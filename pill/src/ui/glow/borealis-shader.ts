@@ -194,7 +194,7 @@ float4 ps_main(float4 position : SV_Position) : SV_Target {
   float lightAlpha = uSurfaceColor.w;
 
   float resolutionX = max(1.0, viewportSize.x);
-  float pointsToUV = pointsToPixels / resolutionX;
+  float pointsToUV = pointsToPixels * uFrame.w / resolutionX;
   float aspectY = viewportSize.y / resolutionX;
   float hS = max(heightScale, 0.0001);
   float blur = kBlur * pointsToUV;
@@ -297,13 +297,13 @@ float4 ps_main(float4 position : SV_Position) : SV_Target {
 
   float4 gel = float4(outputColor.rgb, clamp(outputColor.a * progress, 0.0, 1.0));
 
-  // The fold narrows the plate from the left by uFrame.y points, so the capsule shrinks to the orb at
-  // a still right end while the panel itself never moves or resizes
-  float leftInset = uFrame.y;
+  // The fold takes uFrame.y points off the plate's left and uFrame.z off its top, so it shrinks to the orb
+  // in its still bottom right corner while the panel itself never moves or resizes
+  float2 inset = uFrame.yz;
   float2 plateHalfSize = viewportSize / pointsToPixels * 0.5;
   float2 p = topDownUv * viewportSize / pointsToPixels - plateHalfSize;
-  p.x -= leftInset * 0.5;
-  plateHalfSize.x = max(plateHalfSize.x - leftInset * 0.5, plateHalfSize.y);
+  p -= inset * 0.5;
+  plateHalfSize = max(plateHalfSize - inset * 0.5, (float2)1.0);
   float plateSd = borealisSquircleBoxSD(p, plateHalfSize, plateCornerRadius);
 
   float d = max(-plateSd, 0.0);

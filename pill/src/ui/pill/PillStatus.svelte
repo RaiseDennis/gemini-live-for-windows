@@ -78,7 +78,8 @@
 
 <style>
   .middle {
-    grid-column: 3;
+    grid-row: 2;
+    grid-column: 1 / 4;
     align-self: center;
   }
 

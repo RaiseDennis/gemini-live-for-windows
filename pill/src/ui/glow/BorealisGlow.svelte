@@ -1,6 +1,6 @@
 <script lang="ts">
   // The pill's surface: Gemini Live's own glow, drawn by its shader on a Direct3D panel every frame
-  // while the pill shows. The panel sits under the pill's controls and is cut to the capsule.
+  // while the pill shows. The panel sits under the pill's controls and is cut to the squircle.
   import { view } from "@/lib/view.svelte.ts";
   import { voice } from "@/lib/voice-level.svelte.ts";
   import { borealisLook, BorealisStage, SURFACE_COLORS } from "@/ui/glow/borealis-look.ts";
@@ -14,11 +14,11 @@
   import type { Direct3DContext, RenderPipeline } from "winui-svelte/direct3d";
   import { mediaQuery } from "winui-svelte/window";
 
-  // The pill's own fade, 0 to 1; and how far the fold has narrowed the capsule from the left, in DIPs
-  // (read at draw time from the fold's clock, so the narrowing never waits on a reactive tick)
-  const { alpha, leftInsetAt }: {
+  // The pill's own fade, 0 to 1; and how far the panel has folded into the orb, 0 to 1 (read at draw time
+  // from the fold's clock, so the fold never waits on a reactive tick)
+  const { alpha, foldAmountAt }: {
     alpha: number;
-    leftInsetAt: (now: number) => number;
+    foldAmountAt: (now: number) => number;
   } = $props();
 
   const MILLISECONDS_PER_SECOND = 1000;
@@ -82,7 +82,7 @@
         scale,
         surface: dark.matches ? SURFACE_COLORS.dark : SURFACE_COLORS.light,
         alpha,
-        leftInset: leftInsetAt(performance.now())
+        foldAmount: foldAmountAt(performance.now())
       }
     });
     context.render({
