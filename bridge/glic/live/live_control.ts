@@ -7,6 +7,7 @@ import { ErrorMessage, State } from "@/glic/glic_protocol";
 import {
   Button,
   clickButton,
+  describeButtons,
   findButton,
   findButtonByText,
   pageSays,
@@ -100,12 +101,35 @@ export function createLiveControl({
   /** Live breaking was reported; the host reloads us, so say it once. */
   let isBrokenReported = false;
   let isConsentAccepted = false;
+  /** The start step and the trouble last logged, so a poll that finds the same says it once. */
+  let lastStep = "";
+  let lastTrouble = "";
+  /** A start is under way and logs its own steps; Live not running yet is no trouble. */
+  let isStarting = false;
   let monitorTimer: ReturnType<typeof setInterval> | undefined;
   let startTimer: ReturnType<typeof setInterval> | undefined;
   installation.onDispose(() => {
     clearInterval(startTimer);
     clearInterval(monitorTimer);
   });
+
+  function logStep(step: string, detail = "") {
+    if (step === lastStep) {
+      return;
+    }
+
+    lastStep = step;
+    reports.diagnostic(`start: ${step}${detail}`);
+  }
+
+  function logTrouble(trouble: string) {
+    if (isStarting || trouble === lastTrouble) {
+      return;
+    }
+
+    lastTrouble = trouble;
+    reports.diagnostic(`${trouble}; ${describeButtons()}`);
+  }
 
   function resume(now: number) {
     if (now - lastResume < RESUME_GAP_MS * Math.min(resumeTries + 1, MAX_RESUME_BACKOFF)) {
@@ -123,6 +147,7 @@ export function createLiveControl({
     session.lastLive = now;
     resumeTries = 0;
     isBrokenReported = false;
+    lastTrouble = "";
     reports.state(State.LISTENING);
   }
 
@@ -135,6 +160,7 @@ export function createLiveControl({
     }
 
     restartedFor = deadline;
+    reports.diagnostic("no answer in time, restarting Live");
     return clickButton(Button.PAUSE_LIVE);
   }
 
@@ -156,6 +182,7 @@ export function createLiveControl({
       return;
     }
 
+    logTrouble(wentWrong ? "Live broke: the page says something went wrong" : "Live is not running");
     reports.state(State.RESUMING);
 
     const isResumable = !wentWrong && findButton(...RESUME_BUTTONS);
@@ -195,6 +222,7 @@ export function createLiveControl({
     const refuse = findButton(Button.NO_THANKS, Button.NO_THANKS_UNPUNCTUATED);
     const isMicConsentPrompt = ok && refuse && pageSays(Phrase.MIC_CONSENT);
     if (isMicConsentPrompt) {
+      logStep("accepting the microphone consent");
       ok.click();
       isConsentAccepted = true;
       return;
@@ -203,16 +231,23 @@ export function createLiveControl({
     const skip = findButton(Button.SKIP);
     const isCaptionsPromptSkippable = skip && findButton(Button.GO_BACK) && findButton(Button.TURN_ON_CAPTIONS);
     if (isCaptionsPromptSkippable) {
+      logStep("skipping the captions card");
       skip.click();
       return;
     }
 
     const hasStartedLive = clickButton(Button.START_LIVE) || isConsentAccepted;
     if (hasStartedLive) {
+      logStep("pressed start, waiting for Live");
       return;
     }
 
-    clickButton(Button.GO_LIVE);
+    if (clickButton(Button.GO_LIVE)) {
+      logStep("pressed Go Live");
+      return;
+    }
+
+    logStep("found no button to start with", `; ${describeButtons()}`);
   }
 
   function start() {
@@ -222,6 +257,10 @@ export function createLiveControl({
     reports.forgetState();
     isConsentAccepted = false;
     resumeTries = 0;
+    lastStep = "";
+    lastTrouble = "";
+    isStarting = true;
+    const startedAt = Date.now();
     clearInterval(startTimer);
     let tries = 0;
     startTimer = setInterval(() => {
@@ -229,6 +268,7 @@ export function createLiveControl({
       const isSessionUnusable = !session.isSessionActive || isUnavailableReported();
       if (isSessionUnusable) {
         clearInterval(startTimer);
+        isStarting = false;
         return;
       }
 
@@ -237,12 +277,15 @@ export function createLiveControl({
       const shouldRetryPatching = !patchLiveTimeouts() && tries < MAX_START_TRIES / 2;
       // Live must not start before its timeouts are rewritten, or it reads the defaults.
       if (shouldRetryPatching) {
+        logStep("waiting for Live's timeout settings");
         tries++;
         return;
       }
 
       if (findButton(Button.PAUSE_LIVE)) {
         clearInterval(startTimer);
+        isStarting = false;
+        logStep(`Live is running after ${Date.now() - startedAt} ms`);
         reports.ready();
         markLive(Date.now());
         beginMonitor();
@@ -256,6 +299,10 @@ export function createLiveControl({
       }
 
       clearInterval(startTimer);
+      isStarting = false;
+      reports.diagnostic(
+        `start: gave up after ${Date.now() - startedAt} ms; last step: ${lastStep || "none"}; ${describeButtons()}`
+      );
       reports.startFailure(ErrorMessage.LIVE_DID_NOT_START);
     }, START_POLL_MS);
   }

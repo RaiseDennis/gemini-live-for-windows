@@ -153,5 +153,7 @@ export interface PillDeps {
   copyText(text: string): Promise<void>;
   quit(): void;
   log: (message: string) => void;
+  // Gives the session about to start a log.txt of its own
+  startSessionLog(): void;
   delay(milliseconds: number): Promise<void>;
 }

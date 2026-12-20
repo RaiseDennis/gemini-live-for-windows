@@ -6,6 +6,7 @@ import { hideKeyPanel } from "@/pill/menus/connect/connect-ways.ts";
 import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
 import { showOn } from "@/pill/menus/displays.ts";
 import { connect, followEngine } from "@/pill/session/engine-events.ts";
+import { beginSessionLog, endSessionLog } from "@/pill/session/session-log.ts";
 import { detach, setStatus } from "@/pill/session/session-state.ts";
 
 // The pill's exit animation runs 260 ms in the window (pill/src/ui/motion/motion.ts), then it hides
@@ -14,6 +15,7 @@ const EXIT_SETTLE_MS = 400;
 export async function startConversation({ context, monitor }: { context: PillContext; monitor: Monitor }) {
   const { state, deps, captions } = context;
   captions.clear();
+  beginSessionLog(context);
   showOn({
     context,
     monitor
@@ -21,6 +23,10 @@ export async function startConversation({ context, monitor }: { context: PillCon
 
   const isMissingKey = deps.settings.engine === EngineKind.API_KEY && !deps.settings.hasApiKey;
   if (isMissingKey) {
+    endSessionLog({
+      context,
+      reason: "no API key is set"
+    });
     askForKey(context);
     return;
   }
@@ -56,6 +62,10 @@ async function restoreFocus(context: PillContext) {
 export async function endConversation(context: PillContext) {
   const { state } = context;
   const engine = state.conversation;
+  endSessionLog({
+    context,
+    reason: "by the user"
+  });
   detach(context);
   state.isShown = false;
   context.changed();
@@ -73,6 +83,10 @@ export async function restartConversation(context: PillContext) {
   const { state, deps } = context;
   const monitor = state.conversation?.monitor ?? state.pillMonitor ?? deps.displays.active();
   const engine = state.conversation;
+  endSessionLog({
+    context,
+    reason: "starting over on new settings"
+  });
   detach(context);
 
   await engine?.dispose();

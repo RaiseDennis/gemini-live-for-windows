@@ -13,12 +13,14 @@ function createCommandSender({ webHost, log }: { webHost: GlicWebHost; log: Logg
       return;
     }
 
+    const sentAt = performance.now();
     try {
       await withinMs({
         work: send(),
         durationMs: SEND_TIMEOUT_MS,
         label
       });
+      log.write(`glic: ${label} answered in ${Math.round(performance.now() - sentAt)} ms`);
     } catch (error) {
       log.write(`glic: ${label} failed: ${errorMessage(error)}`);
     }

@@ -8,6 +8,7 @@ import { isCurrent, runInBackground } from "@/pill/context.ts";
 import { followGlow } from "@/pill/glow/glow-state.ts";
 import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
+import { endSessionLog, recordEvent, recordLive } from "@/pill/session/session-log.ts";
 import { detach, setMuted, setStatus } from "@/pill/session/session-state.ts";
 
 const API_KEY_ERROR = /API key/i;
@@ -22,7 +23,10 @@ function fail({ context, engine, reason }: { context: PillContext; engine: LiveE
     return;
   }
 
-  context.deps.log(`ended: ${reason}`);
+  endSessionLog({
+    context,
+    reason
+  });
   detach(context);
   setStatus({
     context,
@@ -47,6 +51,10 @@ function onEngineEvent({ context, engine, event }: { context: PillContext; engin
     return;
   }
 
+  recordEvent({
+    context,
+    event
+  });
   switch (event.kind) {
     case LiveEventKind.STATUS:
       setStatus({
@@ -145,6 +153,7 @@ export async function connect({ context, engine }: { context: PillContext; engin
     return;
   }
 
+  recordLive(context);
   setStatus({
     context,
     status: LiveStatus.LISTENING

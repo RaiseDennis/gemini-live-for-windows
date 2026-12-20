@@ -1,7 +1,7 @@
 // Glic's page as the bridge reads and presses it: every label and phrase we match on, and the
 // helpers that find them.
 import type { Installation } from "@/shared/installation";
-import { labelAndText } from "@/shared/text";
+import { collapseWhitespace, labelAndText } from "@/shared/text";
 
 /** Fragments of Glic's button aria-labels. */
 export enum Button {
@@ -81,6 +81,21 @@ export function findButton(...fragments: Button[]) {
     }
   }
   return null;
+}
+
+const MAX_LABELS = 25;
+const MAX_LABEL_LENGTH = 40;
+
+/**
+ * The page's buttons by name, for the log: Google renaming one is what stops Live from starting. Leaves
+ * out a label with an address in it (the account button).
+ */
+export function describeButtons() {
+  const labels = [...document.querySelectorAll("button")]
+    .map(button => collapseWhitespace(button.getAttribute("aria-label") || button.innerText))
+    .filter(label => label && !label.includes("@"))
+    .map(label => label.slice(0, MAX_LABEL_LENGTH));
+  return `buttons: ${[...new Set(labels)].slice(0, MAX_LABELS).join(" | ") || "none"}`;
 }
 
 /** Like {@link findButton}, but matching the visible text too, for buttons Glic leaves unlabelled. */

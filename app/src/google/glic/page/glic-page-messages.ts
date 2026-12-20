@@ -1,3 +1,4 @@
+import type { Picture } from "@gemini-live/protocol/glic-payload";
 import { z } from "@gemini-live/protocol/zod";
 
 import type { GlicCommands } from "@/google/glic/glic-commands.ts";
@@ -20,7 +21,7 @@ import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { captionLogLine } from "./caption-log.ts";
+import { createCaptionLogger } from "./caption-log.ts";
 import { createGlicRecovery } from "./glic-recovery.ts";
 import type { FrameKeeper } from "./last-frame.ts";
 
@@ -47,6 +48,44 @@ function onBooted({
   if (isStartable) {
     void commands.sendStart();
   }
+}
+
+// Glic gives up on a picture after 2 s and answers from the one before
+const PICTURE_LATE_MS = 2000;
+const BASE64_RATIO = 0.75;
+const BYTES_PER_KB = 1024;
+
+// Logs what Gemini is shown when that changes - the first picture, none, or a late one - not each of the
+// two a second
+function createPictureLogger({ log, now }: { log: Logger; now: () => number }) {
+  let hasPicture: boolean | undefined;
+
+  return {
+    reset() {
+      hasPicture = undefined;
+    },
+    async watch(capture: () => Promise<Picture | null>) {
+      const askedAt = now();
+      const picture = await capture();
+      const took = Math.round(now() - askedAt);
+      const isChanged = hasPicture !== (picture !== null);
+      hasPicture = picture !== null;
+      if (isChanged) {
+        const size = picture && `${Math.round((picture.data.length * BASE64_RATIO) / BYTES_PER_KB)} KB`;
+        log.write(
+          picture
+            ? `glic: Gemini sees a picture, ${picture.width}x${picture.height}, ${size}, taken in ${took} ms`
+            : "glic: no picture to show Gemini"
+        );
+      }
+
+      if (took > PICTURE_LATE_MS) {
+        log.write(`glic: a picture took ${took} ms, too late for Gemini to use`);
+      }
+
+      return picture;
+    }
+  };
 }
 
 // What the page tells the host. Registered once, not per control: a rebuilt control keeps the same
@@ -78,6 +117,14 @@ export function registerGlicPageMessages({
   now: () => number;
 }) {
   const { messenger } = webHost;
+  const captions = createCaptionLogger({
+    write: line => log.write(line),
+    now
+  });
+  const pictures = createPictureLogger({
+    log,
+    now
+  });
   const recovery = createGlicRecovery({
     state,
     webHost,
@@ -87,16 +134,18 @@ export function registerGlicPageMessages({
     now
   });
 
-  messenger.onMessage(GlicMessage.BOOTED, () =>
+  messenger.onMessage(GlicMessage.BOOTED, () => {
+    captions.flush();
     onBooted({
       state,
       commands,
       link,
       log
-    })
-  );
+    });
+  });
   messenger.onMessage(GlicMessage.READY, () => {
     log.write("glic: live");
+    pictures.reset();
     state.ready.resolve();
   });
   messenger.onMessage(GlicMessage.STATE, async message => {
@@ -106,8 +155,12 @@ export function registerGlicPageMessages({
     }
 
     // Each change of Live's state is told once: a pause the bridge resumes shows as resuming, then listening
-    log.write(`glic: state ${parsed.data}`);
     const isListening = parsed.data === PageState.LISTENING;
+    if (!isListening) {
+      captions.flush();
+    }
+
+    log.write(`glic: state ${parsed.data}`);
     // Live opens the microphone again each time it starts listening, unmuted; the user's mute holds
     if (isListening && state.isMuted) {
       await commands.sendMuted(true);
@@ -124,7 +177,7 @@ export function registerGlicPageMessages({
       return;
     }
 
-    log.write(captionLogLine(parsed.data));
+    captions.onCaption(parsed.data);
     events.emit({
       kind: GlicHostEventKind.CAPTION,
       text: parsed.data.text,
@@ -155,7 +208,7 @@ export function registerGlicPageMessages({
     });
   });
   messenger.onMessage(GlicMessage.CAPTURE, async () => {
-    const picture = await view.capture();
+    const picture = await pictures.watch(() => view.capture());
     // Not awaited: the copy on disk must never hold the frame back from Glic's 2 s wait
     void keepFrame(picture);
     return picture;

@@ -225,13 +225,23 @@ function startGlicBridge({ installation, part }: BridgeStart) {
       target: channel,
       type: "message",
       listener(event) {
-        const command = commandSchema.safeParse(event.data);
-        if (command.success) {
-          reports.diagnostic(`got ${command.data.type}`);
+        // An error thrown here or in the messenger is swallowed by the WebView, and the app only sees that no
+        // reply came. The messenger checks messages the same way, so what breaks it shows here too
+        try {
+          const command = commandSchema.safeParse(event.data);
+          if (command.success) {
+            reports.diagnostic(`got ${command.data.type}`);
+          }
+        } catch (error) {
+          reports.diagnostic(`reading a command threw: ${String(error)}`);
         }
       }
     });
   }
+
+  // The labels the bridge presses are English, and Google changes them with its releases
+  const browser = /Chrome\/[\d.]+/.exec(navigator.userAgent)?.[0] ?? "unknown browser";
+  reports.diagnostic(`bridge ready: ${browser}, page language ${navigator.language}`);
 
   app.onMessage(GlicMessage.START, () => live.startCommand());
   app.onMessage(GlicMessage.STOP, () => live.stopCommand());

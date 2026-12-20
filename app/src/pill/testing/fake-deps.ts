@@ -380,6 +380,7 @@ export function createFakeDeps({
     },
     quit: () => calls.push("quit"),
     log: message => logs.push(message),
+    startSessionLog: () => undefined,
     delay: () => Promise.resolve()
   } satisfies PillDeps;
 }

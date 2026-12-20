@@ -65,7 +65,10 @@ describe("the engine's events", () => {
         faviconUri: "https://www.google.com/s2/favicons?domain=weather.example.com&sz=32"
       }
     ]);
-    assert.deepEqual(pill.logs, ["trigger Tap", "link: https://example.com", "link: https://weather.example.com/tlv"]);
+    assert.deepEqual(
+      pill.logs.filter(line => line.startsWith("link: ")),
+      ["link: https://example.com", "link: https://weather.example.com/tlv"]
+    );
   });
 
   it("shows the engine's own status", async () => {

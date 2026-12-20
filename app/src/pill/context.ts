@@ -6,10 +6,13 @@ import type { Monitor } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { CaptionLog } from "@/pill/captions/caption-log.ts";
 import type { PillDeps } from "@/pill/ports.ts";
+import type { SessionRecord } from "@/pill/session/session-log.ts";
 
 // Every piece of the pill's state; the controller's concerns read and write it, nothing else holds it
 export interface PillState {
   conversation: LiveEngine | undefined;
+  // How the conversation is going, for the log's summary of it
+  sessionRecord: SessionRecord | undefined;
   pillMonitor: Monitor | undefined;
   displays: readonly Monitor[];
   microphones: readonly PillNamed[];
@@ -56,6 +59,7 @@ export interface PillContext {
 export function createPillState() {
   const state: PillState = {
     conversation: undefined,
+    sessionRecord: undefined,
     pillMonitor: undefined,
     displays: [],
     microphones: [],

@@ -3,6 +3,7 @@ import { CAMERA_SETTINGS_URI, cameraUsersNow, isCameraAccessDenied } from "@/cor
 import { watchPeripherals } from "@/core/devices/peripherals.ts";
 import { watchChromiumPresence } from "@/core/link/chromium-presence.ts";
 import { logFolder } from "@/core/log/log-folder.ts";
+import { log as sharedLog } from "@/core/log/log.ts";
 import type { Settings } from "@/core/settings/settings-file.ts";
 import { openExternal, openFolder, openSettingsPage } from "@/core/shell/open-external.ts";
 import { createUpdateChecker } from "@/core/updates/update-checker.ts";
@@ -211,6 +212,7 @@ function buildPillDeps({
       }),
     quit,
     log,
+    startSessionLog: () => sharedLog.startSession(),
     delay
   } satisfies PillDeps;
 }

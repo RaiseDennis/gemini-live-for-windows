@@ -2,6 +2,7 @@ import { roInitialize } from "@microsoft/dynwinrt";
 
 import { claimInstance } from "@/core/instance/instance.ts";
 import { refreshInstalledExtension } from "@/core/link/extension-setup.ts";
+import { log } from "@/core/log/log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
 import { loadSettingsAtStart } from "@/core/settings/settings.ts";
 import { readInstalledVersion } from "@/core/updates/version/installed-version.ts";
@@ -57,6 +58,8 @@ export async function startApp({ files }: { files: ShippedFiles }) {
     process.exit(0);
   }
 
+  // Only the copy that stays: a later one hands its press to this log's owner and leaves
+  log.startFresh();
   registerCrashRestart();
 
   const installedVersion = await readInstalledVersion();
