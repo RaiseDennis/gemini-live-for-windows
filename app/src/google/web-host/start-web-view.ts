@@ -5,9 +5,12 @@ import { log as debugLog } from "@/core/log/log.ts";
 
 // Parked off-screen reads as occluded, which would throttle the page's timers; the voice must also
 // play without a click inside the page. Both matter for glic and are harmless for Home.
+// The audio service runs inside the browser process, not in a child of its own: Windows' per-app audio
+// capture (OBS) of this app reached the browser process it started but, measured, not that process's
+// children, so the voice was recorded as silence.
 const CHROMIUM_ARGUMENTS = [
   "--autoplay-policy=no-user-gesture-required",
-  "--disable-features=CalculateNativeWinOcclusion",
+  "--disable-features=CalculateNativeWinOcclusion,AudioServiceOutOfProcess",
   "--disable-background-timer-throttling",
   "--disable-renderer-backgrounding"
 ];

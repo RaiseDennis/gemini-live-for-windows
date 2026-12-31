@@ -84,6 +84,12 @@
   });
   const isBeingCaptured = $derived(arePreviewsOpen());
 
+  // OBS and other recorders leave tool windows out of the lists they pick a window (and the app's audio)
+  // from, so the pill is one only while it can take focus: until then not being activatable already keeps
+  // it off the taskbar and out of Alt+Tab. Not isShownInSwitchers={false}: for a window with no taskbar
+  // button it falls back to the tool window style.
+  const isToolWindow = $derived(view.isFocusable);
+
   const regions = heldWindowRegions();
 
   const displayLayout = $derived(JSON.stringify(view.displays));
@@ -149,7 +155,7 @@
   isExcludedFromCapture={isBeingCaptured}
   isHidden={isWindowHidden}
   isResizable={false}
-  isToolWindow
+  {isToolWindow}
   onactivechanged={dropFocusable}
   onclosed={exitApplication}
   onscalechanged={rescale}
