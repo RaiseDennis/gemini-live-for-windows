@@ -164,6 +164,9 @@
   .pill {
     display: grid;
     height: 76px;
+
+    /* Not left out: with no background at all the pointer goes unseen between the buttons */
+    background-color: transparent;
   }
 
   /* Kept to the capsule's right end while it is narrower than the contents (mid-glide), so the fold

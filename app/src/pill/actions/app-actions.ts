@@ -4,6 +4,7 @@ import type { PillAction } from "@gemini-live/protocol/view";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
 import { setFocusable } from "@/pill/menus/connect/setup-panels.ts";
+import { setOledCare } from "@/pill/menus/oled-care.ts";
 import { checkForUpdates, installUpdate, setAutoUpdate } from "@/pill/menus/update-menu.ts";
 import { endConversation } from "@/pill/session/conversation.ts";
 
@@ -14,7 +15,7 @@ function moveBy({ context, deltaX, deltaY }: { context: PillContext; deltaX: num
   });
 }
 
-// What concerns the app and its window: updates, quitting, focus, moving and clipping the window
+// What concerns the app and its window: updates, OLED care, quitting, focus, moving and clipping the window
 export async function applyAppAction({ context, action }: { context: PillContext; action: PillAction }) {
   switch (action.kind) {
     case PillActionKind.UPDATE:
@@ -25,6 +26,12 @@ export async function applyAppAction({ context, action }: { context: PillContext
       return true;
     case PillActionKind.SET_AUTO_UPDATE:
       await setAutoUpdate({
+        context,
+        isOn: action.isOn
+      });
+      return true;
+    case PillActionKind.SET_OLED_CARE:
+      await setOledCare({
         context,
         isOn: action.isOn
       });

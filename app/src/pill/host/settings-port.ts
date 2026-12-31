@@ -25,6 +25,9 @@ export function createSettingsPort({ settings, log }: { settings: Settings; log:
     get isAutoUpdateOn() {
       return settings.checkForUpdates;
     },
+    get isOledCareOn() {
+      return settings.oledCare;
+    },
     get googleWay() {
       return settings.googleWay;
     },
@@ -49,7 +52,8 @@ export function createSettingsPort({ settings, log }: { settings: Settings; log:
         key
       });
     },
-    setAutoUpdate: (isOn: boolean) => change({ checkForUpdates: isOn })
+    setAutoUpdate: (isOn: boolean) => change({ checkForUpdates: isOn }),
+    setOledCare: (isOn: boolean) => change({ oledCare: isOn })
   };
   return port;
 }

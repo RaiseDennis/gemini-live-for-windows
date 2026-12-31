@@ -13,6 +13,7 @@ const FILE_KEY = {
   PROTECTED_API_KEY: "ProtectedApiKey",
   MICROPHONE_ID: "MicrophoneId",
   CHECK_FOR_UPDATES: "CheckForUpdates",
+  OLED_CARE: "OledCare",
   GOOGLE_WAY: "GoogleWay",
   GOOGLE_ACCOUNT: "GoogleAccount"
 } as const;
@@ -47,6 +48,7 @@ export const settingsFileSchema = z
       .nullish()
       .transform(value => value ?? null),
     [FILE_KEY.CHECK_FOR_UPDATES]: z.boolean().default(true),
+    [FILE_KEY.OLED_CARE]: z.boolean().default(false),
     [FILE_KEY.GOOGLE_WAY]: googleWaySchema.default(ConnectionMethod.SIGN_IN),
     // Who signed in with Google, kept to show on the connect card
     [FILE_KEY.GOOGLE_ACCOUNT]: googleAccountSchema.nullish().transform(value => value ?? null)
@@ -58,6 +60,7 @@ export const settingsFileSchema = z
     protectedApiKey: file[FILE_KEY.PROTECTED_API_KEY],
     microphoneId: file[FILE_KEY.MICROPHONE_ID],
     checkForUpdates: file[FILE_KEY.CHECK_FOR_UPDATES],
+    oledCare: file[FILE_KEY.OLED_CARE],
     googleWay: file[FILE_KEY.GOOGLE_WAY],
     googleAccount: file[FILE_KEY.GOOGLE_ACCOUNT]
   }));
@@ -77,6 +80,7 @@ export function serializeSettings(settings: Settings) {
       [FILE_KEY.PROTECTED_API_KEY]: settings.protectedApiKey,
       [FILE_KEY.MICROPHONE_ID]: settings.microphoneId,
       [FILE_KEY.CHECK_FOR_UPDATES]: settings.checkForUpdates,
+      [FILE_KEY.OLED_CARE]: settings.oledCare,
       [FILE_KEY.GOOGLE_WAY]: settings.googleWay,
       [FILE_KEY.GOOGLE_ACCOUNT]: settings.googleAccount
     },

@@ -22,6 +22,8 @@ export const Motion = {
   EXPAND_FADE_DELAY_MILLISECONDS: 30,
   MENU_EXIT_MILLISECONDS: 120,
   STAGGER_MILLISECONDS: 60,
+  // OLED care: slow enough that the dimming draws no eye
+  DIM_MILLISECONDS: 1500,
   PILL_RISE: 24,
   PILL_SINK: 40,
   PILL_SCALE: 0.96,

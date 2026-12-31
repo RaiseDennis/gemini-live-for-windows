@@ -162,6 +162,8 @@ export const pillViewSchema = z.object({
   isCameraShared: z.boolean(),
   cameraProblem: cameraProblemSchema.nullable(),
   update: updateSchema.nullable(),
+  // OLED care: no frame round the shared display, and the pill dims while nothing happens
+  isOledCareOn: z.boolean(),
   glow: glowSchema,
   isShown: z.boolean(),
   isFocusable: z.boolean()
@@ -220,6 +222,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   isCameraShared: false,
   cameraProblem: null,
   update: null,
+  isOledCareOn: false,
   glow: REST_GLOW,
   isShown: false,
   isFocusable: false
@@ -272,6 +275,7 @@ export const PillActionKind = {
   UPDATE: "update",
   CHECK_FOR_UPDATES: "checkForUpdates",
   SET_AUTO_UPDATE: "setAutoUpdate",
+  SET_OLED_CARE: "setOledCare",
   QUIT: "quit",
   SET_FOCUSABLE: "setFocusable",
   MOVE_BY: "moveBy",
@@ -336,6 +340,10 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.CHECK_FOR_UPDATES) }),
   z.object({
     kind: z.literal(PillActionKind.SET_AUTO_UPDATE),
+    isOn: z.boolean()
+  }),
+  z.object({
+    kind: z.literal(PillActionKind.SET_OLED_CARE),
     isOn: z.boolean()
   }),
   z.object({ kind: z.literal(PillActionKind.QUIT) }),

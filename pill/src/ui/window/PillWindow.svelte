@@ -26,6 +26,7 @@
   import Glow from "@/ui/pill/Glow.svelte";
   import Pill from "@/ui/pill/Pill.svelte";
   import { heldWindowRegions } from "@/ui/window/held-regions.svelte.ts";
+  import { oledDim } from "@/ui/window/oled-dim.svelte.ts";
   import { measureParts, PillPart, trackPart } from "@/ui/window/places.svelte.ts";
   import { themeRebuilds } from "@/ui/window/theme-rebuild.svelte.ts";
   import { clipToShownPart } from "@/ui/window/window-clip.svelte.ts";
@@ -84,6 +85,11 @@
   const isBeingCaptured = $derived(arePreviewsOpen());
 
   const regions = heldWindowRegions();
+  const dim = oledDim();
+
+  // Windows keeps the pointer over a drag region to itself, so a dimmed pill has none: reaching any part of
+  // it wakes it, and the region is back before a press can drag
+  const dragRegions = $derived(dim.isDimmed ? [] : regions.dragRegions);
 
   const displayLayout = $derived(JSON.stringify(view.displays));
 
@@ -141,7 +147,7 @@
   activate={false}
   anchor="bottomRight"
   backdrop="transparent"
-  dragRegions={regions.dragRegions}
+  {dragRegions}
   isActivatable={view.isFocusable}
   isAlwaysOnTop
   isBorderless
@@ -163,9 +169,12 @@
 >
   <grid
     style:padding-bottom="{GLOW_BELOW + RISE_ROOM}px"
+    style:opacity={dim.opacity}
     class="root"
     {@attach content.attach}
     {@attach trackPart(PillPart.ROOT)}
+    onpointerentered={dim.wake}
+    onpointermoved={dim.wake}
   >
     {#key theme.epoch}
       <!-- Built once and kept while hidden: building it on each show took longer than the rise, and

@@ -3,6 +3,7 @@
   import EnginePicker from "./EnginePicker.svelte";
   import { menuOf } from "@/ui/menu/menu.svelte.ts";
   import MicrophoneItems from "./MicrophoneItems.svelte";
+  import OledCareItem from "./OledCareItem.svelte";
   import UpdateItems from "./UpdateItems.svelte";
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { EngineKind, PillActionKind } from "@gemini-live/protocol/view";
@@ -33,6 +34,7 @@
     {/if}
     <MenuFlyoutSeparator />
     <EnginePicker />
+    <OledCareItem />
     <MenuFlyoutSeparator />
     <UpdateItems />
     <MenuFlyoutItem onclick={() => sendAction({ kind: PillActionKind.OPEN_LOG_FOLDER })} text="Open log folder">

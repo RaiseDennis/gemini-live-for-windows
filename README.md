@@ -120,6 +120,10 @@ gcloud services api-keys get-key-string $keyName --format="value(keyString)"
 
 The last command prints the key. `--api-target` restricts it to the Gemini API and `--service-account` binds it, like steps 5 and 6 above. Binding needs the `beta` command, and your account needs the **Service Account User** and **Service Account API Key Binding Admin** roles on the project.
 
+## OLED screens
+
+Click the gear and turn on **OLED care** to keep Gemini Live from leaving bright, unmoving shapes on the screen. The blue frame round the display Gemini sees is not drawn, and the pill fades to a faint outline after ten seconds with nothing said, no change and no pointer on it. Speech, new captions or moving the pointer over it bring it back. Gemini still sees and hears the same while the pill is dimmed. The setting is off by default.
+
 ## How it works
 
 - **Google account engine (default).** The real Gemini web client (`gemini.google.com/glic`, the one behind Gemini in Chrome) runs in a hidden WebView2. It owns the mic, echo cancellation, the Live connection and Gemini's voice.

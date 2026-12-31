@@ -5,6 +5,7 @@ import { runInBackground } from "@/pill/context.ts";
 import { hideKeyPanel } from "@/pill/menus/connect/connect-ways.ts";
 import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
 import { showOn } from "@/pill/menus/displays.ts";
+import { frameShared } from "@/pill/menus/oled-care.ts";
 import { connect, followEngine } from "@/pill/session/engine-events.ts";
 import { detach, setStatus } from "@/pill/session/session-state.ts";
 
@@ -40,7 +41,10 @@ export async function startConversation({ context, monitor }: { context: PillCon
     context,
     status: LiveStatus.CONNECTING
   });
-  deps.shareBorder.cover(monitor);
+  frameShared({
+    context,
+    monitor
+  });
   await connect({
     context,
     engine

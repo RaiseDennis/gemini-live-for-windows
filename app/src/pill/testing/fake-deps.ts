@@ -49,6 +49,7 @@ interface FakeWorld {
   keyCheck: KeyCheck;
   microphoneId: string | null;
   isAutoUpdateOn: boolean;
+  isOledCareOn: boolean;
   displays: readonly Monitor[];
   active: Monitor;
   microphones: readonly PillNamed[];
@@ -72,6 +73,7 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
     },
     microphoneId: null,
     isAutoUpdateOn: true,
+    isOledCareOn: false,
     displays: [PRIMARY, SECONDARY],
     active: PRIMARY,
     microphones: [HEADSET, DESK],
@@ -125,6 +127,9 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     get isAutoUpdateOn() {
       return world.isAutoUpdateOn;
     },
+    get isOledCareOn() {
+      return world.isOledCareOn;
+    },
     get googleWay() {
       return world.googleWay;
     },
@@ -158,6 +163,10 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     },
     setAutoUpdate(isOn) {
       world.isAutoUpdateOn = isOn;
+      return Promise.resolve();
+    },
+    setOledCare(isOn) {
+      world.isOledCareOn = isOn;
       return Promise.resolve();
     }
   } satisfies PillDeps["settings"];

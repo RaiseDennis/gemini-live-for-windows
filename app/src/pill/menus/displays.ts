@@ -3,6 +3,7 @@ import { monitorName } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
+import { frameShared } from "@/pill/menus/oled-care.ts";
 
 function describeMonitor(monitor: Monitor) {
   const primary = monitor.isPrimary ? " (primary)" : "";
@@ -40,7 +41,10 @@ function share({ context, monitor }: { context: PillContext; monitor: Monitor })
   }
 
   conversation.share(monitor);
-  deps.shareBorder.cover(monitor);
+  frameShared({
+    context,
+    monitor
+  });
   deps.log(`sharing ${describeMonitor(monitor)}`);
 }
 

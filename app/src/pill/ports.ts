@@ -19,6 +19,7 @@ export interface SettingsPort {
   readonly microphoneId: string | null;
   readonly hasApiKey: boolean;
   readonly isAutoUpdateOn: boolean;
+  readonly isOledCareOn: boolean;
   // The Google way last chosen: signing in inside the app, or the extension
   readonly googleWay: GoogleWay;
   setEngine(kind: EngineKind): Promise<void>;
@@ -31,6 +32,7 @@ export interface SettingsPort {
   // Asks Gemini Live whether it takes this key; never rejects, a failure is the answer
   checkApiKey(key: string): Promise<KeyCheck>;
   setAutoUpdate(isOn: boolean): Promise<void>;
+  setOledCare(isOn: boolean): Promise<void>;
 }
 
 export interface EnginesPort {

@@ -56,6 +56,7 @@ describe("settings store", () => {
       protectedApiKey: null,
       microphoneId: null,
       checkForUpdates: true,
+      oledCare: false,
       googleWay: ConnectionMethod.SIGN_IN,
       googleAccount: null
     });
@@ -75,6 +76,7 @@ describe("settings store", () => {
       protectedApiKey: "c2VhbGVk",
       microphoneId: null,
       checkForUpdates: false,
+      oledCare: false,
       googleWay: ConnectionMethod.SIGN_IN,
       googleAccount: null
     });
@@ -115,6 +117,7 @@ describe("settings store", () => {
         '  "ProtectedApiKey": null,',
         '  "MicrophoneId": null,',
         '  "CheckForUpdates": true,',
+        '  "OledCare": false,',
         '  "GoogleWay": "signIn",',
         '  "GoogleAccount": null',
         "}"

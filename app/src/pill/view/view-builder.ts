@@ -77,6 +77,7 @@ export function buildView(context: PillContext) {
     isCameraShared: state.conversation?.isCameraShared ?? false,
     cameraProblem: state.cameraProblem,
     update: describeUpdate(context),
+    isOledCareOn: deps.settings.isOledCareOn,
     glow: state.glow,
     isShown: state.isShown,
     isFocusable: state.isFocusable
